@@ -21,7 +21,7 @@ endif
 
 # Compiler and flags
 CXX      := clang++
-CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++20 -DNDEBUG
+CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++23 -DNDEBUG
 
 ifeq ($(OS),Windows_NT)
   ARCH := $(PROCESSOR_ARCHITECTURE)
@@ -46,6 +46,7 @@ EVALFILE ?= $(DEFAULT_NETWORK)
 
 # Source and object files
 SRCS     := $(wildcard ./src/*.cpp)
+SRCS     += $(wildcard ./external/singularity/src/*.cpp)
 SRCS     += ./external/fmt/format.cpp
 SRCS     += ./external/Pyrrhic/tbprobe.cpp
 OBJS     := $(SRCS:.cpp=.o)
@@ -56,14 +57,14 @@ all: download
 all: $(EXE)
 
 # Build the objects
-%.o: %.cpp
+%.o: %.cpp $(EVALFILE)
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(GIT_HEAD_COMMIT_ID_DEF) -DEVALFILE="\"$(EVALFILE)\"" -c $< -o $@
 
 CXXFLAGS += -MMD -MP
 -include $(DEPS)
 
 # Link the executable
-$(EXE): $(OBJS)
+$(EXE): $(OBJS) download
 	$(CXX) $(CXXFLAGS) $(OBJS) $(LINKFLAGS) -o $@
 
 # Net repo URL
@@ -89,13 +90,13 @@ $(DEFAULT_NETWORK):
 # Debug build
 .PHONY: debug
 debug: clean
-debug: CXXFLAGS = -march=native -std=c++20 -O3 -fsanitize=address,undefined -fno-finite-math-only -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra
+debug: CXXFLAGS = -march=native -std=c++23 -O3 -fsanitize=address,undefined -fno-finite-math-only -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra
 debug: all
 
 # Debug build
 .PHONY: profile
 profile: clean
-profile: CXXFLAGS = -O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++20 -fno-omit-frame-pointer -DNDEBUG
+profile: CXXFLAGS = -O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fno-omit-frame-pointer -DNDEBUG
 profile: all
 
 # Force rebuild
