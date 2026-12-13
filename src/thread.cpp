@@ -47,7 +47,7 @@ i64 ThreadInfo::getQuietHistory(Board& b, SearchStack* ss, Move m) const {
 }
 
 void ThreadInfo::updateConthist(SearchStack* ss, Board& b, Move m, int bonus) {
-    assert(ss != nullptr);
+    traced_assert(ss != nullptr);
 
     auto updateEntry = [&](int& entry) {
         int clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);

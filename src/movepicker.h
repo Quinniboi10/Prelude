@@ -69,7 +69,7 @@ struct Movepicker {
 
     bool hasNext() { return seen < moves.length; }
     Move getNext() {
-        assert(hasNext());
+        traced_assert(hasNext());
         return moves.moves[findNext()];
     }
 };

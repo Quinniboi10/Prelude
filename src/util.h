@@ -3,7 +3,7 @@
 #include <bit>
 #include <vector>
 #include <sstream>
-#include <cassert>
+#include "../external/singularity/src/assert.h"
 #include <cstring>
 #include <string_view>
 
@@ -16,7 +16,7 @@ inline bool readBit(u64 bb, int sq) { return (1ULL << sq) & bb; }
 
 template<bool value>
 inline void setBit(auto& bitboard, usize index) {
-    assert(index <= sizeof(bitboard) * 8);
+    traced_assert(index <= sizeof(bitboard) * 8);
     if constexpr (value)
         bitboard |= (1ULL << index);
     else
@@ -26,7 +26,7 @@ inline void setBit(auto& bitboard, usize index) {
 inline void printBitboard(u64 bitboard);
 
 inline Square popLSB(auto& bb) {
-    assert(bb > 0);
+    traced_assert(bb > 0);
     Square sq = static_cast<Square>(ctzll(bb));
     bb &= bb - 1;
     return sq;

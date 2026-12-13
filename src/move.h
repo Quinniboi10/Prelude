@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cassert>
+#include "../external/singularity/src/assert.h"
 #include <algorithm>
 
 #include "types.h"
@@ -46,7 +46,7 @@ class Move {
     MoveType typeOf() const { return MoveType(move & 0xC000); }  // Return the flag bits
 
     PieceType promo() const {
-        assert(typeOf() == PROMOTION);
+        traced_assert(typeOf() == PROMOTION);
         return PieceType(((move >> 12) & 0b11) + 1);
     }
 
@@ -82,7 +82,7 @@ struct PvList {
 
         length = child.length + 1;
 
-        assert(length == 1 || moves[0] != moves[1]);
+        traced_assert(length == 1 || moves[0] != moves[1]);
     }
 
     auto begin() { return moves.begin(); }
@@ -103,7 +103,7 @@ struct MoveList {
     constexpr MoveList() { length = 0; }
 
     void add(Move m) {
-        assert(length < 256);
+        traced_assert(length < 256);
         moves[length++] = m;
     }
 
@@ -117,7 +117,7 @@ struct MoveList {
 
     bool has(Move m) const { return std::find(begin(), end(), m) != end(); }
     void remove(Move m) {
-        assert(has(m));
+        traced_assert(has(m));
         auto location = std::find(begin(), end(), m);
         if (location != end())
             *(location) = moves[--length];

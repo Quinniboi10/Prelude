@@ -53,7 +53,7 @@ class TranspositionTable {
 
 
     void clear(usize threadCount = 1) {
-        assert(threadCount > 0);
+        traced_assert(threadCount > 0);
 
         std::vector<std::thread> threads;
 
@@ -79,7 +79,7 @@ class TranspositionTable {
     }
 
     void reserve(usize newSizeMiB) {
-        assert(newSizeMiB > 0);
+        traced_assert(newSizeMiB > 0);
         // Find number of bytes allowed
         size = newSizeMiB * 1024 * 1024 / sizeof(Transposition);
         if (table != nullptr)
@@ -112,7 +112,7 @@ class TranspositionTable {
         for (usize sample = 0; sample < samples; sample++)
             hits += table[sample].zobrist != 0;
         usize hash = (int) (hits / (double) samples * 1000);
-        assert(hash <= 1000);
+        traced_assert(hash <= 1000);
         return hash;
     }
 };

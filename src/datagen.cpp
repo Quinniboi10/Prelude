@@ -64,7 +64,7 @@ struct MarlinFormat {
                     || (sq == h8 && b.canCastle(BLACK, true))))  // Black kingside
                 pt = UNMOVED_ROOK;
 
-            assert(pt < 7);
+            traced_assert(pt < 7);
 
             pt |= ((1ULL << sq & b.pieces(BLACK)) ? 1ULL << 3 : 0);
 
@@ -87,7 +87,7 @@ struct Game {
 
 void makeRandomMove(Board& board) {
     MoveList moves = Movegen::generateLegalMoves(board);
-    assert(moves.length > 0);
+    traced_assert(moves.length > 0);
 
     std::random_device rd;
 
@@ -193,7 +193,7 @@ mainLoop:
 
         while (!board.isGameOver()) {
             MoveEvaluation move = Search::iterativeDeepening(board, *thisThread.get(), sp);
-            assert(!move.move.isNull());
+            traced_assert(!move.move.isNull());
             gameBuffer.emplace_back(move.move, board.stm == WHITE ? move.eval : -move.eval);
 
             board.move(move.move);

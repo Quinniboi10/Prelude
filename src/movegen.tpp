@@ -25,11 +25,11 @@ void Movegen::pawnMoves(const Board& board, MoveList& moves) {
     }
 
     auto addPromos = [&](Square from, Square to) {
-        assert(from >= 0);
-        assert(from < 64);
+        traced_assert(from >= 0);
+        traced_assert(from < 64);
 
-        assert(to >= 0);
-        assert(to < 64);
+        traced_assert(to >= 0);
+        traced_assert(to < 64);
 
         moves.add(Move(from, to, QUEEN));
         if constexpr (mode != NOISY_ONLY) {
@@ -176,8 +176,8 @@ template<MovegenMode mode>
 void Movegen::kingMoves(const Board& board, MoveList& moves) {
     Square kingSq = Square(ctzll(board.pieces(board.stm, KING)));
 
-    assert(kingSq >= a1);
-    assert(kingSq < NO_SQUARE);
+    traced_assert(kingSq >= a1);
+    traced_assert(kingSq < NO_SQUARE);
 
     u64 kingMoves = KING_ATTACKS[kingSq];
     kingMoves &= ~board.pieces(board.stm);
