@@ -39,6 +39,7 @@ More information can be found in `config.h`
 - **Clang++ Compiler**: Requires support for C++20 or later.
 - **CPU Architecture**: AVX2 or later recommended.
 - **Neural Network File**: Provide an NNUE and update the code to load it. If no network is given, it will download the latest Prelude network.
+- **Git**: Clones submodules
 
 ### Compilation
 
@@ -49,7 +50,7 @@ More information can be found in `config.h`
    cd Prelude
    ```
 
-2. Compile using make:
+2. Compile using make (this automatically fetches the singularity submodule):
 
    ```bash
    make
