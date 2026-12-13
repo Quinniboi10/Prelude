@@ -15,7 +15,7 @@ struct ThreadInfo {
     MultiArray<ConthistSegment, 2, 6, 64> conthist;
 
     // Capthist is indexed [stm][pt][captured pt][to]
-    array<array<array<array<i32, 64>, 6>, 6>, 2> capthist;
+    MultiArray<i32, 2, 6, 7, 64> capthist;
 
     Stack<AccumulatorPair, MAX_PLY + 1> accumulatorStack;
 
@@ -54,14 +54,17 @@ struct ThreadInfo {
         entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
     }
 
-    i32 getCapthist(Board& b, Move m) const { return capthist[b.stm][b.getPiece(m.from())][b.getPiece(m.to())][m.to()]; }
+    i32 getCapthist(Board& b, Move m) const {
+        traced_assert(b.pieces() & (1ULL << m.from()));
+        return capthist[b.stm][b.getPiece(m.from())][b.getPiece(m.to())][m.to()]; 
+    }
 
     ConthistSegment* getConthistSegment(Board& b, Move m) { return &conthist[b.stm][b.getPiece(m.from())][m.to()]; }
 
     void updateConthist(SearchStack* ss, Board& b, Move m, i32 bonus);
 
     i32 getConthist(ConthistSegment* c, Board& b, Move m) const {
-        assert(c != nullptr);
+        traced_assert(c != nullptr);
         return (*c)[b.stm][b.getPiece(m.from())][m.to()];
     }
 

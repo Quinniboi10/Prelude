@@ -455,7 +455,7 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
     thisThread.refresh(board);
     const bool isMain = thisThread.type == MAIN;
 
-    assert(!isMain || searcher != nullptr);
+    traced_assert(!isMain || searcher != nullptr);
 
     i64 searchTime;
     if (sp.mtime)
@@ -581,8 +581,8 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
 
     thisThread.breakFlag.store(true, std::memory_order_relaxed);
 
-    assert(lastPV.length > 0);
-    assert(!lastPV.moves[0].isNull());
+    traced_assert(lastPV.length > 0);
+    traced_assert(!lastPV.moves[0].isNull());
 #ifndef NDEBUG
     MoveList moves = Movegen::generateLegalMoves(board);
     if (std::find(moves.begin(), moves.end(), lastPV.moves[0]) == moves.end()) {

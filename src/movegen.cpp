@@ -2,7 +2,7 @@
 #include "types.h"
 
 #include <fstream>
-#include <cassert>
+#include "../external/singularity/src/assert.h"
 #include <thread>
 
 MultiArray<u64, 64, 64> LINE;
@@ -237,8 +237,8 @@ void Movegen::initializeAllDatabases() {
 }
 
 u64 Movegen::pawnAttackBB(Color c, int sq) {
-    assert(sq >= a1);
-    assert(sq < NO_SQUARE);
+    traced_assert(sq >= a1);
+    traced_assert(sq < NO_SQUARE);
 
     const u64 sqBB = 1ULL << sq;
     if (c == WHITE) {
@@ -328,7 +328,7 @@ u64 perft(Board& board, usize depth) {
 
         testBoard.move(m);
 
-        assert(board.roughKeyAfter(m) == testBoard.zobrist || m.typeOf() == CASTLE || m.typeOf() == EN_PASSANT || board.getPiece(m.from()) == ROOK || board.getPiece(m.to()) == ROOK || board.getPiece(m.from()) == KING);
+        traced_assert(board.roughKeyAfter(m) == testBoard.zobrist || m.typeOf() == CASTLE || m.typeOf() == EN_PASSANT || board.getPiece(m.from()) == ROOK || board.getPiece(m.to()) == ROOK || board.getPiece(m.from()) == KING);
 
         nodes += perft(testBoard, depth - 1);
     }

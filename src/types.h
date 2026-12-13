@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <iostream>
-#include <cassert>
+#include "../external/singularity/src/assert.h"
 #include <vector>
 #include <string>
 #include <limits>
@@ -155,13 +155,13 @@ public:
     }
 
     u8 operator[](usize index) const {
-        assert(index < size);
+        traced_assert(index < size);
         if (index % 2 == 0) return data[index / 2] & 0b1111;
         return data[index / 2] >> 4;
     }
 
     void set(usize index, u8 value) {
-        assert(value == (value & 0b1111));
+        traced_assert(value == (value & 0b1111));
         if (index % 2 == 0) {
             data[index / 2] &= 0b11110000;
             data[index / 2] |= value;
@@ -184,19 +184,19 @@ class Stack {
       }
 
       void push(const Type& t) {
-          assert(ptr < size);
+          traced_assert(ptr < size);
           underlying[ptr++] = t;
       }
       Type pop() {
-          assert(ptr > 0);
+          traced_assert(ptr > 0);
           return underlying[--ptr];
       }
       const Type& top() const {
-          assert(ptr > 0);
+          traced_assert(ptr > 0);
           return underlying[ptr - 1];
       }
       Type& topAsReference() {
-          assert(ptr > 0);
+          traced_assert(ptr > 0);
           return underlying[ptr - 1];
       }
       void clear() {

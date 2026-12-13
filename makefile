@@ -39,7 +39,6 @@ else
   ARCHFLAGS := -mcpu=native
 endif
 
-
 # Default target executable name and evaluation file path
 EXE      ?= Prelude$(EXE_EXT)
 EVALFILE ?= $(DEFAULT_NETWORK)
@@ -53,56 +52,65 @@ OBJS     := $(SRCS:.cpp=.o)
 DEPS     := $(OBJS:.o=.d)
 
 # Default target
+.DEFAULT_GOAL := all
+.PHONY: all build download
+
 all: download
-all: $(EXE)
+	$(MAKE) build
+
+build: $(EXE)
 
 # Build the objects
 %.o: %.cpp $(EVALFILE)
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(GIT_HEAD_COMMIT_ID_DEF) -DEVALFILE="\"$(EVALFILE)\"" -c $< -o $@
 
-CXXFLAGS += -MMD -MP
+override CXXFLAGS += -MMD -MP
 -include $(DEPS)
 
 # Link the executable
-$(EXE): $(OBJS) download
+$(EXE): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) $(LINKFLAGS) -o $@
 
 # Net repo URL
 NET_BASE_URL := https://git.nocturn9x.space/Quinniboi10/Prelude-Nets/raw/branch/main
 
 # Files for make clean
-CLEAN_STUFF := $(EXE) Prelude.exp Prelude.lib Prelude.pdb $(OBJS) $(DEPS) $(DEFAULT_NETWORK)
+CLEAN_STUFF := $(EXE) Prelude.exp Prelude.lib Prelude.pdb $(OBJS) $(DEPS)
 ifeq ($(OS),Windows_NT)
     CLEAN_STUFF := $(subst /,\\,$(CLEAN_STUFF))
 endif
 
+# Little trick to make sure that if it cannot find the file, it fetches the submodule
+external/singularity/src/assert.h:
+	git submodule update --init --recursive
+
 # Download if the net is not specified
 ifeq ($(EVALFILE),$(DEFAULT_NETWORK))
-download: $(DEFAULT_NETWORK)
+download: $(DEFAULT_NETWORK) external/singularity/src/assert.h
+	git submodule update --init --recursive
 else
-download:
+download: external/singularity/src/assert.h
 	@echo "EVALFILE is set to '$(EVALFILE)', skipping download."
+	git submodule update --init --recursive
 endif
 
 $(DEFAULT_NETWORK):
 	curl -L -o $@ $(NET_BASE_URL)/$@
 
-# Debug build
 .PHONY: debug
-debug: clean
-debug: CXXFLAGS = -march=native -std=c++23 -O3 -fsanitize=address,undefined -fno-finite-math-only -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra
-debug: all
+debug:
+	$(MAKE) all \
+		CXXFLAGS="-march=native -std=c++23 -O3 -fsanitize=address,undefined -fno-finite-math-only -glldb -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra" \
+		LINKFLAGS="$(LINKFLAGS) -lstdc++exp"
 
-# Debug build
 .PHONY: profile
-profile: clean
-profile: CXXFLAGS = -O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fno-omit-frame-pointer -DNDEBUG
-profile: all
+profile:
+	$(MAKE) all \
+		CXXFLAGS="-O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fno-omit-frame-pointer -DNDEBUG"
 
-# Force rebuild
 .PHONY: force
 force: clean
-force: all
+	$(MAKE) all
 
 # Clean up
 .PHONY: clean

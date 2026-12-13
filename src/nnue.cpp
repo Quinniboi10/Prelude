@@ -296,7 +296,7 @@ i16 NNUE::evaluate(const Board& board, Search::ThreadInfo& thisThread) {
     verifAccumulator.resetAccumulators(board);
     if (verifAccumulator != thisThread.accumulatorStack.top())
         board.display();
-    assert(verifAccumulator == thisThread.accumulatorStack.top());
+    traced_assert(verifAccumulator == thisThread.accumulatorStack.top());
     #endif
     return std::clamp(forwardPass(&board, thisThread.accumulatorStack.top()), static_cast<int>(Search::TB_MATED_IN_MAX_PLY), static_cast<int>(Search::TB_MATE_IN_MAX_PLY));
 }

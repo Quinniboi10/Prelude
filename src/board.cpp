@@ -6,7 +6,7 @@
 #include "search.h"
 #include "constants.h"
 
-#include <cassert>
+#include "../external/singularity/src/assert.h"
 #include <random>
 
 // Piece zobrist table
@@ -52,12 +52,12 @@ char Board::getPieceAt(int sq) const {
 }
 
 void Board::placePiece(Color c, PieceType pt, int sq) {
-    assert(sq >= 0);
-    assert(sq < 64);
+    traced_assert(sq >= 0);
+    traced_assert(sq < 64);
 
     auto& BB = byPieces[pt];
 
-    assert(!readBit(BB, sq));
+    traced_assert(!readBit(BB, sq));
 
     zobrist ^= PIECE_ZTABLE[c][pt][sq];
 
@@ -68,12 +68,12 @@ void Board::placePiece(Color c, PieceType pt, int sq) {
 }
 
 void Board::removePiece(Color c, PieceType pt, int sq) {
-    assert(sq >= 0);
-    assert(sq < 64);
+    traced_assert(sq >= 0);
+    traced_assert(sq < 64);
 
     auto& BB = byPieces[pt];
 
-    assert(readBit(BB, sq));
+    traced_assert(readBit(BB, sq));
 
     zobrist ^= PIECE_ZTABLE[c][pt][sq];
 
@@ -84,12 +84,12 @@ void Board::removePiece(Color c, PieceType pt, int sq) {
 }
 
 void Board::removePiece(Color c, int sq) {
-    assert(sq >= 0);
-    assert(sq < 64);
+    traced_assert(sq >= 0);
+    traced_assert(sq < 64);
 
     auto& BB = byPieces[getPiece(sq)];
 
-    assert(readBit(BB, sq));
+    traced_assert(readBit(BB, sq));
 
     zobrist ^= PIECE_ZTABLE[c][getPiece(sq)][sq];
 
@@ -514,7 +514,7 @@ void Board::move(Move m) {
         placePiece(stm, pt, to);
         break;
     case CASTLE:
-        assert(getPiece(to) == ROOK);
+        traced_assert(getPiece(to) == ROOK);
         removePiece(stm, ROOK, to);
         if (stm == WHITE) {
             if (from < to) {
@@ -542,8 +542,8 @@ void Board::move(Move m) {
         break;
     }
 
-    assert(popcount(pieces(WHITE, KING)) == 1);
-    assert(popcount(pieces(BLACK, KING)) == 1);
+    traced_assert(popcount(pieces(WHITE, KING)) == 1);
+    traced_assert(popcount(pieces(BLACK, KING)) == 1);
 
     if (pt == ROOK) {
         const Square sq = castleSq(stm, from > ctzll(pieces(stm, KING)));
@@ -603,7 +603,7 @@ bool Board::canCastle(Color c) const { return castleSq(c, true) != NO_SQUARE || 
 bool Board::canCastle(Color c, bool kingside) const { return castleSq(c, kingside) != NO_SQUARE; }
 
 bool Board::isLegal(Move m) {
-    assert(!m.isNull());
+    traced_assert(!m.isNull());
 
     // Castling checks
     if (m.typeOf() == CASTLE) {
@@ -668,8 +668,8 @@ bool Board::isLegal(Move m) {
 bool Board::inCheck() const { return ~checkMask; }
 
 bool Board::isUnderAttack(Color c, Square square) const {
-    assert(square >= a1);
-    assert(square < NO_SQUARE);
+    traced_assert(square >= a1);
+    traced_assert(square < NO_SQUARE);
     // *** SLIDING PIECE ATTACKS ***
     // Straight Directions (Rooks and Queens)
     if (pieces(~c, ROOK, QUEEN) & Movegen::getRookAttacks(square, pieces()))
