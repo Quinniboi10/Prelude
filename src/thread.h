@@ -1,5 +1,6 @@
 #pragma once
 
+#include <unordered_set>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -26,8 +27,8 @@ namespace search {
 
         Stack<AccumulatorPair, MAX_PLY + 1> accumulatorStack;
 
-        std::vector<u64> presearchHashHistory;     // Used for moves made before search starts
-        std::array<u64, MAX_PLY + 1> hashHistory;  // Used as a stack during search (like accumulators)
+        std::unordered_set<u64> presearchHashHistory;  // Used for moves made before search starts
+        std::array<u64, MAX_PLY + 1> hashHistory;      // Used as a stack during search (like accumulators)
 
         ThreadType type;
 

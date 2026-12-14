@@ -77,7 +77,7 @@ void ThreadInfo::updateConthist(SearchStack* ss, Board& b, Move m, int bonus) {
 }
 
 Board ThreadInfo::makePresearchMove(const Board& board, Move m) {
-    presearchHashHistory.push_back(board.hash);
+    presearchHashHistory.insert(board.hash);
 
     return board.move(m);
 }
@@ -121,17 +121,9 @@ bool ThreadInfo::isDraw(chess::Board& b, usize ply) {
         return true;
 
     // Threefold
-    // clang-format off
-    return std::count(
-        presearchHashHistory.begin(),
-        presearchHashHistory.end(),
-        b.hash
-    ) + std::count(
-        hashHistory.begin(),
-        hashHistory.begin() + ply,
-        b.hash
-    ) >= 2; // Neither include the current hash
-    // clang-format on
+    const bool presearch_hit = presearchHashHistory.contains(b.hash);
+    const usize search_hit   = std::count(hashHistory.begin(), hashHistory.begin() + ply, b.hash);
+    return presearch_hit || search_hit;  // Neither include the current hash
 }
 
 void ThreadInfo::refresh(Board& b) {

@@ -506,7 +506,7 @@ namespace search {
         thisThread.rootMoves = MoveList{};
         if (tbEnabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::PIECES) {
             MoveList rootMoves;
-            const TableProbe result = tb::probeRoot(rootMoves, board, std::ranges::count(thisThread.presearchHashHistory, board.hash) > 0);  // Doesn't include current hash
+            const TableProbe result = tb::probeRoot(rootMoves, board, thisThread.presearchHashHistory.contains(board.hash));  // Doesn't include current hash
 
             if (result != TableProbe::FAILED) {
                 thisThread.rootMoves = rootMoves;
