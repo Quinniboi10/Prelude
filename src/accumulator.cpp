@@ -38,17 +38,17 @@ void AccumulatorPair::resetAccumulators(const Board& board) {
 }
 
 void AccumulatorPair::update(const Board& board, const Move m, const PieceType toPT) {
-    const Color     stm   = ~board.stm;
-    const Square    from  = m.from();
-    const Square    to    = m.to();
-    const MoveType  mt    = m.type();
+    const Color stm       = ~board.stm;
+    const Square from     = m.from();
+    const Square to       = m.to();
+    const MoveType mt     = m.type();
     const PieceType pt    = mt == PROMOTION ? PAWN : board.read_sq(to);
     const PieceType endPT = mt == PROMOTION ? m.promo() : pt;
 
     if (mt == EN_PASSANT)
         addSubSub(stm, to, PAWN, from, PAWN, to + (stm == WHITE ? SOUTH : NORTH), PAWN);
     else if (mt == CASTLE) {
-        const bool kingside = to.sq > from.sq;
+        const bool kingside  = to.sq > from.sq;
         const Rank back_rank = stm == WHITE ? RANK_1 : RANK_8;
         const Square king_end_sq(back_rank, kingside ? FILE_G : FILE_C);
         const Square rook_end_sq(back_rank, kingside ? FILE_F : FILE_D);

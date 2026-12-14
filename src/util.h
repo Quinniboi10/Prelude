@@ -20,7 +20,7 @@ inline std::string mergeFromIndex(const std::vector<std::string>& arr, usize n) 
     return oss.str();
 }
 
-static inline const u16  Le               = 1;
+static inline const u16 Le                = 1;
 static inline const bool IS_LITTLE_ENDIAN = *reinterpret_cast<const char*>(&Le) == 1;
 
 // Function from stockfish
@@ -31,7 +31,7 @@ inline IntType readLittleEndian(std::istream& stream) {
     if (IS_LITTLE_ENDIAN)
         stream.read(reinterpret_cast<char*>(&result), sizeof(IntType));
     else {
-        std::uint8_t                  u[sizeof(IntType)];
+        std::uint8_t u[sizeof(IntType)];
         std::make_unsigned_t<IntType> v = 0;
 
         stream.read(reinterpret_cast<char*>(u), sizeof(IntType));

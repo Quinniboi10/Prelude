@@ -62,9 +62,9 @@ void TranspositionTable::reserve(usize newSizeMiB) {
     traced_assert(newSizeMiB > 0);
     // Find number of bytes allowed
     size = newSizeMiB * 1024ULL * 1024ULL / sizeof(Transposition);
-    #ifndef NDEBUG
+#ifndef NDEBUG
     std::cout << "info string Allocating " << size << " entries" << std::endl;
-    #endif
+#endif
     if (table != nullptr)
         std::free(table);
     table = static_cast<Transposition*>(std::malloc(size * sizeof(Transposition)));
@@ -74,16 +74,22 @@ u64 TranspositionTable::index(u64 key) {
     return static_cast<u64>((static_cast<u128>(key) * static_cast<u128>(size)) >> 64);
 }
 
-void TranspositionTable::prefetch(u64 key) { __builtin_prefetch(this->getEntry(key)); }
+void TranspositionTable::prefetch(u64 key) {
+    __builtin_prefetch(this->getEntry(key));
+}
 
 void TranspositionTable::setEntry(u64 key, Transposition& entry) {
     entry.age         = age;
     table[index(key)] = entry;
 }
 
-Transposition* TranspositionTable::getEntry(u64 key) { return &table[index(key)]; }
+Transposition* TranspositionTable::getEntry(u64 key) {
+    return &table[index(key)];
+}
 
-void TranspositionTable::updateAge() { age++; }
+void TranspositionTable::updateAge() {
+    age++;
+}
 
 bool TranspositionTable::shouldReplace(const Transposition& entry, const Transposition& newEntry) const {
     return newEntry.flag == EXACT || newEntry.zobrist != entry.zobrist || newEntry.age != entry.age || newEntry.depth < entry.depth + 4;

@@ -16,19 +16,23 @@ struct IndividualOption {
 
     IndividualOption(std::string name, i32 value, i32 min, i32 max, i32 step);
 
-    void setValue(i32 value) { this->value = value; }
+    void setValue(i32 value) {
+        this->value = value;
+    }
 
-    operator i32() const { return value; }
+    operator i32() const {
+        return value;
+    }
 };
 
 inline std::vector<IndividualOption*> tunables;
 
 inline IndividualOption::IndividualOption(std::string name, i32 value, i32 min, i32 max, i32 step) {
-    this->name = name;
+    this->name  = name;
     this->value = value;
-    this->min = min;
-    this->max = max;
-    this->step = step;
+    this->min   = min;
+    this->max   = max;
+    this->step  = step;
 
     tunables.push_back(this);
 }
@@ -52,9 +56,12 @@ static void printTuneOB() {
         std::cout << tunable->name << ", int, " << tunable->value << ", " << tunable->min << ", " << tunable->max << ", " << tunable->step << ", 0.002" << std::endl;
 }
 
-#define Tunable(name, value, min, max) inline IndividualOption name{#name, value, min, max, (max - min) / 20}
+    #define Tunable(name, value, min, max) \
+        inline IndividualOption name { \
+            #name, value, min, max, (max - min) / 20 \
+        }
 #else
-#define Tunable(name, value, min, max) constexpr i32 name = value
+    #define Tunable(name, value, min, max) constexpr i32 name = value
 #endif
 
 // Piece values
@@ -104,7 +111,7 @@ Tunable(RFP_DEPTH_SCALAR, 66, 35, 120);
 constexpr i32 RAZORING_DEPTH = 4;
 Tunable(RAZORING_DEPTH_SCALAR, 550, 300, 700);
 
-constexpr int NMP_REDUCTION = 3;
+constexpr int NMP_REDUCTION     = 3;
 constexpr int NMP_DEPTH_DIVISOR = 3;
 Tunable(NMP_EVAL_DIVISOR, 159, 120, 200);
 

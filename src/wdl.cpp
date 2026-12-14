@@ -5,7 +5,8 @@
 using namespace chess;
 
 WinRateParams win_rate_params(const Board& board) {
-    int material = board.pieces(chess::PAWN).popcount() + 3 * board.pieces(KNIGHT).popcount() + 3 * board.pieces(BISHOP).popcount() + 5 * board.pieces(ROOK).popcount() + 9 * board.pieces(QUEEN).popcount();
+    int material =
+        board.pieces(chess::PAWN).popcount() + 3 * board.pieces(KNIGHT).popcount() + 3 * board.pieces(BISHOP).popcount() + 5 * board.pieces(ROOK).popcount() + 9 * board.pieces(QUEEN).popcount();
 
     // The fitted model only uses data for material counts in [17, 78], and is anchored at count 58.
     double m = std::clamp(material, 17, 78) / 58.0;

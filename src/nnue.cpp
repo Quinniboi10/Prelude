@@ -88,7 +88,7 @@ using Vectori32 = int32x4_t;
         #define max_epi16 vmaxq_s16
         #define madd_epi16 \
             [](Vectori16 a, Vectori16 b) { \
-                const Vectori16 low = vmull_s16(vget_low_s16(a), vget_low_s16(b)); \
+                const Vectori16 low  = vmull_s16(vget_low_s16(a), vget_low_s16(b)); \
                 const Vectori16 high = vmull_high_s16(a, b); \
                 return vpaddq_s32(low, high); \
             }
@@ -165,7 +165,7 @@ i32 NNUE::vectorizedSCReLU(const Accumulator& stm, const Accumulator& nstm, usiz
 // Finds the input feature
 usize NNUE::feature(Color perspective, Color color, PieceType piece, Square square) {
     int colorIndex  = (perspective == color) ? 0 : 1;
-    int squareIndex = (perspective == BLACK) ? square.sq ^ 0b111000 : square.sq; // Flips the rank
+    int squareIndex = (perspective == BLACK) ? square.sq ^ 0b111000 : square.sq;  // Flips the rank
 
     return colorIndex * 64 * 6 + piece * 64 + squareIndex;
 }
@@ -296,12 +296,12 @@ void NNUE::showBuckets(const Board* board, const AccumulatorPair& accumulators) 
 }
 
 i16 NNUE::evaluate(const Board& board, search::ThreadInfo& thisThread) {
-    #ifndef NDEBUG
+#ifndef NDEBUG
     AccumulatorPair verifAccumulator;
     verifAccumulator.resetAccumulators(board);
     if (verifAccumulator != thisThread.accumulatorStack.top())
         cout << board << endl;
     traced_assert(verifAccumulator == thisThread.accumulatorStack.top());
-    #endif
+#endif
     return std::clamp(forwardPass(&board, thisThread.accumulatorStack.top()), static_cast<int>(search::TB_MATED_IN_MAX_PLY), static_cast<int>(search::TB_MATE_IN_MAX_PLY));
 }

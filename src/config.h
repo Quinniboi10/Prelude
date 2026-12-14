@@ -6,15 +6,15 @@
 // #define TUNE
 
 // ************ SEARCH ************
-constexpr usize MAX_PLY     = 255;
-constexpr i16   BENCH_DEPTH = 12;
+constexpr usize MAX_PLY   = 255;
+constexpr i16 BENCH_DEPTH = 12;
 
 inline usize MOVE_OVERHEAD = 20;
 
 // ************ NNUE ************
-constexpr i16    QA             = 255;
-constexpr i16    QB             = 64;
-constexpr i16    EVAL_SCALE     = 400;
+constexpr i16 QA               = 255;
+constexpr i16 QB               = 64;
+constexpr i16 EVAL_SCALE       = 400;
 constexpr usize HL_SIZE        = 1024;
 constexpr usize OUTPUT_BUCKETS = 8;
 

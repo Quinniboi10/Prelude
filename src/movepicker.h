@@ -31,10 +31,10 @@ int evaluate(chess::Board& board, search::ThreadInfo& thisThread, search::Search
 
 template<chess::movegen::Mode mode>
 struct Movepicker {
-    chess::MoveList      moves;
+    chess::MoveList moves;
     std::array<int, 256> moveScores;
-    u16                  seen;
-    chess::Move          TTMove;
+    u16 seen;
+    chess::Move TTMove;
 
     Movepicker(chess::Board& board, search::ThreadInfo& thisThread, search::SearchStack* ss = nullptr) {
         moves = chess::movegen::generate_moves(board, mode);
@@ -70,7 +70,9 @@ struct Movepicker {
     }
 
 
-    bool hasNext() { return seen < moves.size(); }
+    bool hasNext() {
+        return seen < moves.size();
+    }
     chess::Move getNext() {
         traced_assert(hasNext());
         return moves.begin()[findNext()];
