@@ -404,9 +404,11 @@ namespace chess::movegen {
                     const Square sq = promo_bb.pop_lsb();
 
                     moves.add(sq - shift, sq, QUEEN);
-                    moves.add(sq - shift, sq, ROOK);
-                    moves.add(sq - shift, sq, BISHOP);
-                    moves.add(sq - shift, sq, KNIGHT);
+                    if constexpr (mode == ALL_MOVES) {
+                        moves.add(sq - shift, sq, ROOK);
+                        moves.add(sq - shift, sq, BISHOP);
+                        moves.add(sq - shift, sq, KNIGHT);
+                    }
                 }
             }
 
@@ -596,7 +598,7 @@ namespace chess::movegen {
                 std::exit(1);
             }
 
-            if (std::ranges::contains(caps, m) != (board.is_capture(m) || m.type() == PROMOTION)) {
+            if (std::ranges::contains(caps, m) != (board.is_capture(m) || (m.type() == PROMOTION && m.promo() == QUEEN))) {
                 std::cerr << "CAPTURE-ONLY MOVEGEN FAILED" << std::endl;
                 std::cerr << board << std::endl;
                 std::cerr << "INCORRECTLY GENERATED " << m.str() << std::endl;
