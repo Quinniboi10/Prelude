@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <utility>
+
 #include "tunable.h"
 #include "types.h"
 #include "thread.h"

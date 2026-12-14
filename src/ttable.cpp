@@ -1,5 +1,12 @@
 #include "ttable.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <thread>
+#include <vector>
+
 using namespace chess;
 
 Transposition::Transposition() {

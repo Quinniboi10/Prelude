@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "types.h"
 #include "../external/singularity/src/move.h"
 #include "globals.h"

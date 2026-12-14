@@ -10,6 +10,15 @@
 #include "movepicker.h"
 #include "util.h"
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <memory>
+#include <string>
 #include <cmath>
 
 using namespace chess;
@@ -587,7 +596,7 @@ namespace search {
             cerr << "Illegal first move in PV line" << endl;
             cout << board << endl;
             cerr << lastPV.moves[0].str() << endl;
-            exit(-1);
+            std::exit(-1);
         }
 #endif
         return MoveEvaluation(lastPV.moves[0], lastScore);

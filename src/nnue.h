@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <string>
+
 #include "config.h"
 #include "thread.h"
 #include "accumulator.h"

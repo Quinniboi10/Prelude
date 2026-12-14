@@ -3,6 +3,7 @@
 
 #include "../external/Pyrrhic/tbprobe.h"
 
+#include <string>
 #include <algorithm>
 #include <iostream>
 

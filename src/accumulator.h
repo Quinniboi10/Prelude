@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "types.h"
 #include "config.h"
 #include "../external/singularity/src/move.h"

@@ -4,6 +4,11 @@
 #include "search.h"
 #include "thread.h"
 
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
 #include <thread>
 
 struct Searcher {

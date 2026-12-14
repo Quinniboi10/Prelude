@@ -2,7 +2,7 @@
 
 #include "../external/singularity/src/assert.h"
 #include "../external/singularity/src/numbers.h"
-#include <string>
+#include <string_view>
 #include <array>
 
 // TT flags

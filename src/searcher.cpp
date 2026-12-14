@@ -3,6 +3,13 @@
 #include "globals.h"
 #include "wdl.h"
 
+#include <atomic>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <thread>
 #include <algorithm>
 
 using namespace chess;
