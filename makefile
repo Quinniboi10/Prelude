@@ -80,15 +80,11 @@ ifeq ($(OS),Windows_NT)
     CLEAN_STUFF := $(subst /,\\,$(CLEAN_STUFF))
 endif
 
-# Little trick to make sure that if it cannot find the file, it fetches the submodule
-external/singularity/src/assert.h:
-	git submodule update --init --recursive
-
 # Download if the net is not specified
 ifeq ($(EVALFILE),$(DEFAULT_NETWORK))
-download: $(DEFAULT_NETWORK) external/singularity/src/assert.h
+download: $(DEFAULT_NETWORK)
 else
-download: external/singularity/src/assert.h
+download:
 	@echo "EVALFILE is set to '$(EVALFILE)', skipping download."
 endif
 
