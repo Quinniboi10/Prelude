@@ -1,22 +1,25 @@
 #pragma once
 
+#include "tunable.h"
 #include "types.h"
-#include "move.h"
-#include "board.h"
-#include "movegen.h"
-#include "search.h"
+#include "thread.h"
 #include "ttable.h"
 #include "search.h"
+#include "see.h"
 
-int evaluate(Board& board, Search::ThreadInfo& thisThread, Search::SearchStack* ss, Move m) {
+#include "../external/singularity/src/move.h"
+#include "../external/singularity/src/board.h"
+#include "../external/singularity/src/movegen.h"
+
+int evaluate(chess::Board& board, search::ThreadInfo& thisThread, search::SearchStack* ss, chess::Move m) {
     auto evaluateMVVLVA = [&]() {
-        int victim   = PIECE_VALUES[board.getPiece(m.to())];
-        int attacker = PIECE_VALUES[board.getPiece(m.from())];
+        int victim   = piece_value(board.read_sq(m.to()));
+        int attacker = piece_value(board.read_sq(m.from()));
 
         return (victim * MO_VICTIM_WEIGHT) - attacker;
     };
-    if (board.isCapture(m))
-        return evaluateMVVLVA() + 600'000 - 800'000 * !board.see(m, MO_CAPTURE_SEE_THRESHOLD) + thisThread.getCapthist(board, m) * (static_cast<double>(MO_CAPTHIST_WEIGHT) / 1024);
+    if (board.is_capture(m))
+        return evaluateMVVLVA() + 600'000 - 800'000 * !see(board, m, MO_CAPTURE_SEE_THRESHOLD) + thisThread.getCapthist(board, m) * (static_cast<double>(MO_CAPTHIST_WEIGHT) / 1024);
 
     int res = thisThread.getHist(board.stm, m) * (static_cast<double>(MO_HIST_WEIGHT) / 1024);
     if (ss != nullptr && (ss - 1)->conthist != nullptr)
@@ -26,21 +29,21 @@ int evaluate(Board& board, Search::ThreadInfo& thisThread, Search::SearchStack* 
     return res;
 }
 
-template<MovegenMode mode>
+template<chess::movegen::Mode mode>
 struct Movepicker {
-    MoveList        moves;
-    array<int, 256> moveScores;
-    u16             seen;
-    Move            TTMove;
+    chess::MoveList      moves;
+    std::array<int, 256> moveScores;
+    u16                  seen;
+    chess::Move          TTMove;
 
-    Movepicker(Board& board, Search::ThreadInfo& thisThread, Search::SearchStack* ss = nullptr) {
-        moves = Movegen::generateMoves<mode>(board);
+    Movepicker(chess::Board& board, search::ThreadInfo& thisThread, search::SearchStack* ss = nullptr) {
+        moves = chess::movegen::generate_moves(board, mode);
         seen  = 0;
 
-        TTMove = thisThread.TT.getEntry(board.zobrist)->move;
+        TTMove = thisThread.TT.getEntry(board.hash)->move;
 
-        for (usize i = 0; i < moves.length; i++) {
-            const Move m = moves.moves[i];
+        for (usize i = 0; i < moves.size(); i++) {
+            const chess::Move m = moves.begin()[i];
 
             moveScores[i] = evaluate(board, thisThread, ss, m);
             moveScores[i] += 700'000 * (m == TTMove);
@@ -51,7 +54,7 @@ struct Movepicker {
         u16 best      = seen;
         int bestScore = moveScores[seen];
 
-        for (u16 i = seen; i < moves.length; i++) {
+        for (u16 i = seen; i < moves.size(); i++) {
             if (moveScores[i] > bestScore) {
                 best      = i;
                 bestScore = moveScores[i];
@@ -59,7 +62,7 @@ struct Movepicker {
         }
 
         if (best != seen) {
-            std::swap(moves.moves[seen], moves.moves[best]);
+            std::swap(moves.begin()[seen], moves.begin()[best]);
             std::swap(moveScores[seen], moveScores[best]);
         }
 
@@ -67,9 +70,9 @@ struct Movepicker {
     }
 
 
-    bool hasNext() { return seen < moves.length; }
-    Move getNext() {
+    bool hasNext() { return seen < moves.size(); }
+    chess::Move getNext() {
         traced_assert(hasNext());
-        return moves.moves[findNext()];
+        return moves.begin()[findNext()];
     }
 };

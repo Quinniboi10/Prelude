@@ -1,6 +1,6 @@
 #include "nnue.h"
 #include "config.h"
-#include "board.h"
+#include "../external/singularity/src/board.h"
 #include "util.h"
 #include "thread.h"
 #include "accumulator.h"
@@ -11,6 +11,11 @@
 #include <fstream>
 #include <cstring>
 #include <algorithm>
+
+using namespace chess;
+using std::cerr;
+using std::endl;
+using std::cout;
 
 i16 NNUE::ReLU(const i16 x) {
     if (x < 0)
@@ -160,12 +165,12 @@ i32 NNUE::vectorizedSCReLU(const Accumulator& stm, const Accumulator& nstm, usiz
 // Finds the input feature
 usize NNUE::feature(Color perspective, Color color, PieceType piece, Square square) {
     int colorIndex  = (perspective == color) ? 0 : 1;
-    int squareIndex = (perspective == BLACK) ? flipRank(square) : static_cast<int>(square);
+    int squareIndex = (perspective == BLACK) ? square.sq ^ 0b111000 : square.sq; // Flips the rank
 
     return colorIndex * 64 * 6 + piece * 64 + squareIndex;
 }
 
-void NNUE::loadNetwork(const string& filepath) {
+void NNUE::loadNetwork(const std::string& filepath) {
     std::ifstream stream(filepath, std::ios::binary);
     if (!stream.is_open()) {
         cerr << "Failed to open file: " + filepath << endl;
@@ -173,13 +178,13 @@ void NNUE::loadNetwork(const string& filepath) {
     }
 
     // Load weightsToHL
-    for (usize i = 0; i < weightsToHL.size(); ++i) {
-        weightsToHL[i] = readLittleEndian<i16>(stream);
+    for (usize i = 0; i < to_hl_weights.size(); ++i) {
+        to_hl_weights[i] = readLittleEndian<i16>(stream);
     }
 
     // Load hiddenLayerBias
-    for (usize i = 0; i < hiddenLayerBias.size(); ++i) {
-        hiddenLayerBias[i] = readLittleEndian<i16>(stream);
+    for (usize i = 0; i < hl_bias.size(); ++i) {
+        hl_bias[i] = readLittleEndian<i16>(stream);
     }
 
     // Load weightsToOut
@@ -198,7 +203,7 @@ void NNUE::loadNetwork(const string& filepath) {
 // Returns the output of the NN
 int NNUE::forwardPass(const Board* board, const AccumulatorPair& accumulators) {
     const usize divisor      = 32 / OUTPUT_BUCKETS;
-    const usize outputBucket = (popcount(board->pieces()) - 2) / divisor;
+    const usize outputBucket = (board->pieces().popcount() - 2) / divisor;
 
     const Accumulator& accumulatorSTM = board->stm == WHITE ? accumulators.white : accumulators.black;
     const Accumulator& accumulatorOPP = ~board->stm == WHITE ? accumulators.white : accumulators.black;
@@ -238,7 +243,7 @@ int NNUE::forwardPass(const Board* board, const AccumulatorPair& accumulators) {
 // Debug feature based on SF
 void NNUE::showBuckets(const Board* board, const AccumulatorPair& accumulators) {
     const usize divisor     = 32 / OUTPUT_BUCKETS;
-    const usize usingBucket = (popcount(board->pieces()) - 2) / divisor;
+    const usize usingBucket = (board->pieces().popcount() - 2) / divisor;
 
     int staticEval = 0;
 
@@ -290,13 +295,13 @@ void NNUE::showBuckets(const Board* board, const AccumulatorPair& accumulators) 
     }
 }
 
-i16 NNUE::evaluate(const Board& board, Search::ThreadInfo& thisThread) {
+i16 NNUE::evaluate(const Board& board, search::ThreadInfo& thisThread) {
     #ifndef NDEBUG
     AccumulatorPair verifAccumulator;
     verifAccumulator.resetAccumulators(board);
     if (verifAccumulator != thisThread.accumulatorStack.top())
-        board.display();
+        cout << board << endl;
     traced_assert(verifAccumulator == thisThread.accumulatorStack.top());
     #endif
-    return std::clamp(forwardPass(&board, thisThread.accumulatorStack.top()), static_cast<int>(Search::TB_MATED_IN_MAX_PLY), static_cast<int>(Search::TB_MATE_IN_MAX_PLY));
+    return std::clamp(forwardPass(&board, thisThread.accumulatorStack.top()), static_cast<int>(search::TB_MATED_IN_MAX_PLY), static_cast<int>(search::TB_MATE_IN_MAX_PLY));
 }

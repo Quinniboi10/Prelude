@@ -4,7 +4,7 @@
 
 using namespace chess;
 
-inline WinRateParams win_rate_params(const Board& board) {
+WinRateParams win_rate_params(const Board& board) {
     int material = board.pieces(chess::PAWN).popcount() + 3 * board.pieces(KNIGHT).popcount() + 3 * board.pieces(BISHOP).popcount() + 5 * board.pieces(ROOK).popcount() + 9 * board.pieces(QUEEN).popcount();
 
     // The fitted model only uses data for material counts in [17, 78], and is anchored at count 58.
@@ -20,14 +20,14 @@ inline WinRateParams win_rate_params(const Board& board) {
     return {a, b};
 }
 
-inline int win_rate_model(int v, const Board& board) {
+int win_rate_model(int v, const Board& board) {
     auto [a, b] = win_rate_params(board);
 
     // Return the win rate in per mille units, rounded to the nearest integer.
     return int(0.5 + 1000 / (1 + std::exp((a - static_cast<double>(v)) / b)));
 }
 
-inline int scale_eval(int eval, const Board& board) {
+int scale_eval(int eval, const Board& board) {
     return eval;
     // This line disables eval scaling, it will be turned back on when the engine has better performance/converts better
     auto [a, b] = win_rate_params(board);

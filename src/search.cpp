@@ -3,17 +3,23 @@
 #include "config.h"
 #include "thread.h"
 #include "globals.h"
-#include "movegen.h"
+#include "../external/singularity/src/movegen.h"
+#include "../external/singularity/src/utils.h"
 #include "searcher.h"
 #include "constants.h"
 #include "movepicker.h"
-#include "wdl.h"
+#include "util.h"
 
 #include <cmath>
 
-namespace Search {
+using namespace chess;
+using std::cerr;
+using std::endl;
+using std::cout;
+
+namespace search {
 MultiArray<int, 2, MAX_PLY + 1, 219> lmrTable;
-void                                 fillLmrTable() {
+void                                 fill_lmr_table() {
     for (int isQuiet = 0; isQuiet <= 1; isQuiet++)
         for (usize depth = 0; depth <= MAX_PLY; depth++)
             for (int movesSeen = 0; movesSeen <= 218; movesSeen++) {
@@ -37,9 +43,9 @@ i16 qsearch(Board& board, usize ply, int alpha, int beta, SearchStack* ss, Threa
     if (ply > thisThread.seldepth)
         thisThread.seldepth = ply;
 
-    Transposition* ttEntry = thisThread.TT.getEntry(board.zobrist);
+    Transposition* ttEntry = thisThread.TT.getEntry(board.hash);
 
-    if (!isPV && ttEntry->zobrist == board.zobrist
+    if (!isPV && ttEntry->zobrist == board.hash
         && (ttEntry->flag == EXACT                                       // Exact score
             || (ttEntry->flag == BETA_CUTOFF && ttEntry->score >= beta)  // Lower bound, fail high
             || (ttEntry->flag == FAIL_LOW && ttEntry->score <= alpha)    // Upper bound, fail low
@@ -64,7 +70,7 @@ i16 qsearch(Board& board, usize ply, int alpha, int beta, SearchStack* ss, Threa
     Move   bestMove      = Move::null();
     TTFlag ttFlag        = FAIL_LOW;
 
-    Movepicker<NOISY_ONLY> picker(board, thisThread);
+    Movepicker<movegen::NOISY> picker(board, thisThread);
     while (picker.hasNext()) {
         if (thisThread.breakFlag.load(std::memory_order_relaxed))
             return bestScore;
@@ -79,19 +85,16 @@ i16 qsearch(Board& board, usize ply, int alpha, int beta, SearchStack* ss, Threa
 
         const Move m = picker.getNext();
 
-        if (!board.isLegal(m))
+        // Skip all negative trades
+        if (!see(board, m, 0))
             continue;
 
-        if (!board.see(m, 0))
-            continue;
-
-        if (!board.inCheck() && board.isCapture(m) && futilityScore <= alpha && !board.see(m, 1)) {
+        if (!board.in_check() && board.is_capture(m) && futilityScore <= alpha && !see(board, m, 1)) {
             bestScore = std::max(bestScore, futilityScore);
             continue;
         }
 
-        Board              testBoard     = board;
-        ThreadStackManager threadManager = thisThread.makeMove(board, testBoard, m);
+        auto [testBoard, _] = thisThread.makeMove(board, m, ss);
         thisThread.nodes++;
 
         i16 score = -qsearch<isPV>(testBoard, ply + 1, -beta, -alpha, ss + 1, thisThread, sl);
@@ -112,10 +115,10 @@ i16 qsearch(Board& board, usize ply, int alpha, int beta, SearchStack* ss, Threa
         }
     }
 
-    Transposition newEntry = Transposition(board.zobrist, ttFlag == FAIL_LOW ? ttEntry->move : bestMove, ttFlag, bestScore, 0);
+    Transposition newEntry = Transposition(board.hash, ttFlag == FAIL_LOW ? ttEntry->move : bestMove, ttFlag, bestScore, 0);
 
     if (thisThread.TT.shouldReplace(*ttEntry, newEntry))
-        thisThread.TT.setEntry(board.zobrist, newEntry);
+        thisThread.TT.setEntry(board.hash, newEntry);
 
     return bestScore;
 }
@@ -129,7 +132,8 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
         ss->pv.length = 0;
     if (ply > thisThread.seldepth)
         thisThread.seldepth = ply;
-    if (board.isDraw() && ply > 0)
+    thisThread.hashHistory[ply] = board.hash;
+    if (thisThread.isDraw(board, ply) && ply > 0)
         return 0;
     if (depth <= 0)
         return qsearch<isPV>(board, ply, alpha, beta, ss, thisThread, sl);
@@ -143,8 +147,8 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
             return alpha;
     }
 
-    Transposition* ttEntry = thisThread.TT.getEntry(board.zobrist);
-    bool           ttHit   = ss->excluded.isNull() && ttEntry->zobrist == board.zobrist;
+    Transposition* ttEntry = thisThread.TT.getEntry(board.hash);
+    bool           ttHit   = ss->excluded.is_null() && ttEntry->zobrist == board.hash;
 
     // TT cutoffs
     if (!isPV && ttHit && ttEntry->depth >= depth
@@ -163,8 +167,8 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
     // Probe Syzygy tables
     int syzygyMinScore = -MATE_SCORE;
     int syzygyMaxScore = MATE_SCORE;
-    if (tbEnabled && ply > 0 && ss->excluded.isNull() && popcount(board.pieces()) <= tb::PIECES && depth >= syzygyDepth && board.halfMoveClock == 0
-        && !board.canCastle(board.stm) && !board.canCastle(~board.stm)) {
+    if (tbEnabled && ply > 0 && ss->excluded.is_null() && board.pieces().popcount() <= tb::PIECES && depth >= syzygyDepth && board.halfmove_clock == 0
+        && !board.can_castle(board.stm) && !board.can_castle(~board.stm)) {
         const TableProbe result = tb::probePos(board);
         if (result != TableProbe::FAILED) {
             thisThread.tbHits++;
@@ -186,7 +190,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
 
             if (flag == EXACT || flag == FAIL_LOW && score <= alpha || flag == BETA_CUTOFF && score >= beta) {
                 // Save updated TT entry and return
-                *ttEntry = Transposition(board.zobrist, Move::null(), flag, score, depth);
+                *ttEntry = Transposition(board.hash, Move::null(), flag, score, depth);
                 return score;
             }
 
@@ -203,7 +207,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
     }
 
     // Internal iterative reductions
-    if (ss->excluded.isNull() && (ttEntry->zobrist != board.zobrist || ttEntry->move.isNull()) && depth > 5)
+    if (ss->excluded.is_null() && (ttEntry->zobrist != board.hash || ttEntry->move.is_null()) && depth > 5)
         depth--;
 
     ss->conthist   = nullptr;
@@ -215,7 +219,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
     if ((ss - 1)->reduction >= 3 && !oppWorsening)
         depth++;
 
-    if (!isPV && ply > 0 && !board.inCheck() && ss->excluded.isNull()) {
+    if (!isPV && ply > 0 && !board.in_check() && ss->excluded.is_null()) {
         // Reverse futility pruning
         int rfpMargin = RFP_DEPTH_SCALAR * (depth - improving);
         if (ss->staticEval - rfpMargin >= beta && depth < 7)
@@ -226,11 +230,10 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
             return ss->staticEval;
 
         // Null move pruning
-        if (board.canNullMove() && ss->staticEval >= beta && ply >= thisThread.minNmpPly) {
+        if (thisThread.canNullMove(board, ss) && ss->staticEval >= beta && ply >= thisThread.minNmpPly) {
             const int reduction = NMP_REDUCTION + std::min(2, (ss->staticEval - beta) / NMP_EVAL_DIVISOR) + depth / NMP_DEPTH_DIVISOR;
 
-            Board              testBoard     = board;
-            ThreadStackManager threadManager = thisThread.makeNullMove(testBoard);
+            auto [testBoard, _] = thisThread.makeNullMove(board, ss);
             i32                score         = -search<NodeType::NONPV>(testBoard, depth - reduction, ply + 1, -beta, -beta + 1, ss + 1, thisThread, sl);
 
             if (score >= beta) {
@@ -261,7 +264,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
 
     bool skipQuiets = false;
 
-    Movepicker<ALL_MOVES> picker(board, thisThread, ss);
+    Movepicker<movegen::ALL_MOVES> picker(board, thisThread, ss);
     while (picker.hasNext()) {
         if (thisThread.breakFlag.load(std::memory_order_relaxed))
             return bestScore;
@@ -279,49 +282,53 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
         if (m == ss->excluded)
             continue;
 
-        if (skipQuiets && board.isQuiet(m))
+        if (ply == 0 && thisThread.rootMoves.size() && !std::ranges::contains(thisThread.rootMoves, m))
             continue;
 
-        if (board.isQuiet(m))
+        const auto is_quiet = [&board](const Move m){
+            // Captures and queen promos are noisy
+            if (board.is_capture(m) || (m.type() == PROMOTION && m.promo() == chess::QUEEN))
+                return false;
+            return true;
+        };
+
+        if (skipQuiets && is_quiet(m))
+            continue;
+
+        if (is_quiet(m))
             seenQuiets.add(m);
         else
             seenNoisies.add(m);
 
-        if (!board.isLegal(m))
-            continue;
-
-        if (ply == 0 && !thisThread.rootMoves.has(m))
-            continue;
-
         movesSeen++;
 
         // TT prefetching
-        thisThread.TT.prefetch(board.roughKeyAfter(m));
+        thisThread.TT.prefetch(board.approximate_hash_after(m));
 
-        ss->historyScore = board.isQuiet(m) ? thisThread.getQuietHistory(board, ss, m) : 0;
+        ss->historyScore = is_quiet(m) ? thisThread.getQuietHistory(board, ss, m) : 0;
 
         if (ply > 0 && !isLoss(bestScore)) {
             // Late move pruning
-            if (!skipQuiets && board.isQuiet(m) && movesSearched >= (6 + depth * depth) / (2 - improving)) {
+            if (!skipQuiets && is_quiet(m) && movesSearched >= (6 + depth * depth) / (2 - improving)) {
                 skipQuiets = true;
                 continue;
             }
 
             // Futility pruning
-            if (!board.inCheck() && depth < 6 && board.isQuiet(m) && ss->staticEval + FUTILITY_PRUNING_MARGIN + FUTILITY_PRUNING_SCALAR * depth < alpha) {
+            if (!board.in_check() && depth < 6 && is_quiet(m) && ss->staticEval + FUTILITY_PRUNING_MARGIN + FUTILITY_PRUNING_SCALAR * depth < alpha) {
                 skipQuiets = true;
                 continue;
             }
 
             // History pruning
             if (depth <= MIN_HIST_PRUNING_DEPTH && ss->historyScore < HIST_PRUNING_MARGIN + HIST_PRUNING_SCALAR * depth) {
-                if (board.isQuiet(m))
+                if (is_quiet(m))
                     skipQuiets = true;
                 continue;
             }
 
             // SEE pruning
-            if (!board.see(m, SEE_PRUNING_DEPTH_SCALAR * depth))
+            if (!see(board, m, SEE_PRUNING_DEPTH_SCALAR * depth))
                 continue;
         }
 
@@ -356,16 +363,14 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
 
         i32 newDepth = depth + extension - 1;
 
-        // Make the move on the new board. This will also update stacks
-        Board              testBoard     = board;
-        ThreadStackManager threadManager = thisThread.makeMove(board, testBoard, m);
+        auto [testBoard, _] = thisThread.makeMove(board, m, ss);
 
         i16 score;
-        if (depth >= 2 && movesSearched >= 5 + 2 * (ply == 0) && !testBoard.inCheck()) {
+        if (depth >= 2 && movesSearched >= 5 + 2 * (ply == 0) && !testBoard.in_check()) {
             // Late move reduction
-            i32 depthReduction = lmrTable[board.isQuiet(m)][depth][movesSearched]
+            i32 depthReduction = lmrTable[is_quiet(m)][depth][movesSearched]
                 + !isPV * LMR_NONPV
-                + (ttHit && !board.isQuiet(ttEntry->move)) * LMR_TT_NOISY;
+                + (ttHit && !is_quiet(ttEntry->move)) * LMR_TT_NOISY;
 
             ss->reduction = depthReduction / 1024;
 
@@ -393,7 +398,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
         if (score >= beta) {
             ttFlag = BETA_CUTOFF;
             int bonus = HIST_BONUS_A * depth * depth + HIST_BONUS_B * depth;
-            if (board.isQuiet(m)) {
+            if (is_quiet(m)) {
                 thisThread.updateHist(board.stm, m, bonus);
                 thisThread.updateConthist(ss, board, m, bonus);
                 // History malus
@@ -419,7 +424,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
     }
 
     if (!movesSeen) {
-        if (board.inCheck()) {
+        if (board.in_check()) {
             return -MATE_SCORE + ply;
         }
         return 0;
@@ -428,7 +433,7 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
     if (tbEnabled)
         bestScore = std::clamp(bestScore, syzygyMinScore, syzygyMaxScore);
 
-    if (ss->excluded.isNull()) {
+    if (ss->excluded.is_null()) {
         // Adjust TT score for mates
         i32 ttScore = bestScore;
         if (isLoss(bestScore))
@@ -436,10 +441,10 @@ i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack*
         else if (isWin(bestScore))
             ttScore = bestScore + ply;
 
-        Transposition newEntry = Transposition(board.zobrist, ttFlag == FAIL_LOW ? ttEntry->move : bestMove, ttFlag, ttScore, depth);
+        Transposition newEntry = Transposition(board.hash, ttFlag == FAIL_LOW ? ttEntry->move : bestMove, ttFlag, ttScore, depth);
 
         if (thisThread.TT.shouldReplace(*ttEntry, newEntry))
-            thisThread.TT.setEntry(board.zobrist, newEntry);
+            thisThread.TT.setEntry(board.hash, newEntry);
     }
 
     return bestScore;
@@ -471,10 +476,10 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
     SearchLimit depthOneSl(sp.time, 0, sp.nodes);
     SearchLimit mainSl(sp.time, searchTime, sp.nodes);
 
-    auto         stack = std::make_unique<array<SearchStack, MAX_PLY + 3>>();
+    auto         stack = std::make_unique<std::array<SearchStack, MAX_PLY + 3>>();
     SearchStack* ss    = reinterpret_cast<SearchStack*>(stack->data() + 2);
 
-    std::memset(stack.get(), 0, sizeof(SearchStack) * (MAX_PLY + 3));
+    std::memset(static_cast<void*>(stack.get()), 0, sizeof(SearchStack) * (MAX_PLY + 3));
 
     usize depth = std::min(sp.depth, MAX_PLY);
 
@@ -490,12 +495,10 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
         return nodes;
     };
 
-    // Set up the root moves to be searched
-    thisThread.rootMoves.length = 0;
-
-    if (tbEnabled && !board.canCastle(WHITE) && !board.canCastle(BLACK) && popcount(board.pieces()) <= tb::PIECES) {
+    thisThread.rootMoves = MoveList{};
+    if (tbEnabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::PIECES) {
         MoveList         rootMoves;
-        const TableProbe result = tb::probeRoot(rootMoves, board);
+        const TableProbe result = tb::probeRoot(rootMoves, board, std::ranges::count(thisThread.presearchHashHistory, board.hash) > 0); // Doesn't include current hash
 
         if (result != TableProbe::FAILED) {
             thisThread.rootMoves = rootMoves;
@@ -512,11 +515,7 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
                     break;
             }
         }
-        else
-            thisThread.rootMoves = Movegen::generateLegalMoves(board);
     }
-    else
-        thisThread.rootMoves = Movegen::generateLegalMoves(board);
 
     for (usize currDepth = 1; currDepth <= depth; currDepth++) {
         SearchLimit& sl = currDepth == 1 ? depthOneSl : mainSl;
@@ -576,19 +575,19 @@ MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchPar
 
     if (isMain) {
         cout << "info nodes " << countNodes() << endl;
-        cout << "bestmove " << lastPV.moves[0] << endl;
+        cout << "bestmove " << lastPV.moves[0].str() << endl;
     }
 
     thisThread.breakFlag.store(true, std::memory_order_relaxed);
 
     traced_assert(lastPV.length > 0);
-    traced_assert(!lastPV.moves[0].isNull());
+    traced_assert(!lastPV.moves[0].is_null());
 #ifndef NDEBUG
-    MoveList moves = Movegen::generateLegalMoves(board);
+    MoveList moves = movegen::generate_moves(board, movegen::ALL_MOVES);
     if (std::find(moves.begin(), moves.end(), lastPV.moves[0]) == moves.end()) {
         cerr << "Illegal first move in PV line" << endl;
-        board.display();
-        cerr << lastPV.moves[0] << endl;
+        cout << board << endl;
+        cerr << lastPV.moves[0].str() << endl;
         exit(-1);
     }
 #endif
@@ -601,7 +600,7 @@ void bench() {
 
     cout << "Starting benchmark with depth " << BENCH_DEPTH << endl;
 
-    array<string, 50> fens = {"r3k2r/2pb1ppp/2pp1q2/p7/1nP1B3/1P2P3/P2N1PPP/R2QK2R w KQkq a6 0 14",
+    std::array<std::string, 50> fens = {"r3k2r/2pb1ppp/2pp1q2/p7/1nP1B3/1P2P3/P2N1PPP/R2QK2R w KQkq a6 0 14",
                               "4rrk1/2p1b1p1/p1p3q1/4p3/2P2n1p/1P1NR2P/PB3PP1/3R1QK1 b - - 2 24",
                               "r3qbrk/6p1/2b2pPp/p3pP1Q/PpPpP2P/3P1B2/2PB3K/R5R1 w - - 16 42",
                               "6k1/1R3p2/6p1/2Bp3p/3P2q1/P7/1P2rQ1K/5R2 b - - 4 44",
@@ -656,21 +655,18 @@ void bench() {
         if (fen.empty())
             continue;  // Skip empty lines
 
-        Board board;
-        board.reset();
-
-        board.loadFromFEN(fen);
+        Board board = Board(fen);
 
         // Set up for iterative deepening
         std::atomic<bool>                    benchBreakFlag(false);
         TranspositionTable                   TT;
-        std::unique_ptr<Search::ThreadInfo>  thisThread = std::make_unique<Search::ThreadInfo>(Search::ThreadType::SECONDARY, TT, benchBreakFlag);
+        std::unique_ptr<search::ThreadInfo>  thisThread = std::make_unique<search::ThreadInfo>(search::ThreadType::SECONDARY, TT, benchBreakFlag);
         Stopwatch<std::chrono::milliseconds> time;
 
         TT.clear();
 
         // Start the iterative deepening search
-        Search::iterativeDeepening(board, *thisThread, Search::SearchParams(time, BENCH_DEPTH, 0, 0, 0, 0, 0, 0, 0, 0));
+        search::iterativeDeepening(board, *thisThread, search::SearchParams(time, BENCH_DEPTH, 0, 0, 0, 0, 0, 0, 0, 0));
 
         u64 durationMs = time.elapsed();
 
@@ -678,17 +674,17 @@ void bench() {
         totalTimeMs += durationMs;
 
         cout << "FEN: " << fen << endl;
-        cout << "Nodes: " << formatNum(thisThread->nodes) << ", Time: " << formatTime(durationMs) << endl;
+        cout << "Nodes: " << format_num(thisThread->nodes.load()) << ", Time: " << formatTime(durationMs) << endl;
         cout << "----------------------------------------" << endl;
     }
 
     cout << "Benchmark Completed." << endl;
-    cout << "Total Nodes: " << formatNum(totalNodes) << endl;
+    cout << "Total Nodes: " << format_num(totalNodes) << endl;
     cout << "Total Time: " << formatTime(totalTimeMs) << endl;
     int nps = INF_INT;
     if (totalTimeMs > 0) {
         nps = static_cast<u64>((totalNodes / totalTimeMs) * 1000);
-        cout << "Average NPS: " << formatNum(nps) << endl;
+        cout << "Average NPS: " << format_num(nps) << endl;
     }
     cout << totalNodes << " nodes " << nps << " nps" << endl;
 }

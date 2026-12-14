@@ -15,8 +15,8 @@ inline usize MOVE_OVERHEAD = 20;
 constexpr i16    QA             = 255;
 constexpr i16    QB             = 64;
 constexpr i16    EVAL_SCALE     = 400;
-constexpr size_t HL_SIZE        = 1024;
-constexpr size_t OUTPUT_BUCKETS = 8;
+constexpr usize HL_SIZE        = 1024;
+constexpr usize OUTPUT_BUCKETS = 8;
 
 constexpr int ReLU   = 0;
 constexpr int CReLU  = 1;

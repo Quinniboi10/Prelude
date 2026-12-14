@@ -1,8 +1,16 @@
 #include "thread.h"
 
+#include "search.h"
+#include "util.h"
 #include "tunable.h"
+#include "constants.h"
 
-namespace Search {
+#include "../external/singularity/src/movegen.h"
+
+using namespace chess;
+
+using namespace search;
+
 ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& TT, std::atomic<bool>& breakFlag) :
     type(type),
     TT(TT),
@@ -17,13 +25,14 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& TT, std::atomic<bool
     seldepth         = 0;
     minRootScore     = -MATE_SCORE;
     maxRootScore     = MATE_SCORE;
-    rootMoves.length = 0;
     minNmpPly        = 0;
 }
 ThreadInfo::ThreadInfo(const ThreadInfo& other) :
     history(other.history),
     conthist(other.conthist),
     accumulatorStack(other.accumulatorStack),
+    presearchHashHistory(other.presearchHashHistory),
+    hashHistory(other.hashHistory),
     type(other.type),
     TT(other.TT),
     breakFlag(other.breakFlag),
@@ -55,27 +64,66 @@ void ThreadInfo::updateConthist(SearchStack* ss, Board& b, Move m, int bonus) {
     };
 
     if ((ss - 1)->conthist != nullptr)
-        updateEntry((*(ss - 1)->conthist)[b.stm][b.getPiece(m.from())][m.to()]);
+        updateEntry((*(ss - 1)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq]);
 
     if ((ss - 2)->conthist != nullptr)
-        updateEntry((*(ss - 2)->conthist)[b.stm][b.getPiece(m.from())][m.to()]);
+        updateEntry((*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq]);
 }
 
-ThreadStackManager ThreadInfo::makeMove(Board& board, Board& newBoard, Move m) {
-    newBoard.move(m);
-
-    accumulatorStack.push(accumulatorStack.top());
-    accumulatorStack.topAsReference().update(newBoard, m, board.getPiece(m.to()));
-
-    return ThreadStackManager(*this);
+Board ThreadInfo::makePresearchMove(const Board& board, Move m) {
+    presearchHashHistory.push_back(board.hash);
+    
+    return board.move(m);
 }
 
-ThreadStackManager ThreadInfo::makeNullMove(Board& newBoard) {
-    newBoard.nullMove();
+std::pair<Board, ThreadStackManager> ThreadInfo::makeMove(const Board& board, Move m, SearchStack* ss) {
+    Board new_board = board.move(m);
+    (ss + 1)->fromNull = false;
+
+    accumulatorStack.push(accumulatorStack.top());
+    accumulatorStack.topAsReference().update(new_board, m, board.read_sq(m.to()));
+
+    return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
+}
+
+bool ThreadInfo::canNullMove(const chess::Board& board, const SearchStack* ss) const {
+    return !ss->fromNull && (board.pieces(board.stm).popcount() - board.pieces(board.stm, PAWN).popcount() > 1);
+}
+
+std::pair<Board, ThreadStackManager> ThreadInfo::makeNullMove(const Board& board, SearchStack* ss) {
+    Board new_board = board.null_move();
+    (ss + 1)->fromNull = true;
 
     accumulatorStack.push(accumulatorStack.top());
 
-    return ThreadStackManager(*this);
+    return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
+}
+
+bool ThreadInfo::isDraw(chess::Board &b, usize ply) {
+    // 50 move rule
+    if (b.halfmove_clock >= 100)
+        return movegen::generate_moves(b, movegen::ALL_MOVES).size() != 0;
+
+    // Insufficient material
+    if (b.pieces(PAWN).as_u64() == 0                                            // No pawns
+        && b.pieces(QUEEN).as_u64() == 0                                        // No queens
+        && b.pieces(ROOK).as_u64() == 0                                         // No rooks
+        && ((b.pieces(BISHOP).as_u64() & LIGHT_SQ_BB) == 0                      // No light sq bishops
+            || (b.pieces(BISHOP).as_u64() & DARK_SQ_BB) == 0)                   // OR no dark sq bishops
+        && ((b.pieces(BISHOP).as_u64() == 0 || b.pieces(KNIGHT).as_u64()) == 0) // Not bishop + knight
+        && b.pieces(KNIGHT).popcount() < 2)                                     // Under 2 knights
+        return true;
+
+    // Threefold
+    return std::count(
+        presearchHashHistory.begin(),
+        presearchHashHistory.end(),
+        b.hash
+    ) + std::count(
+        hashHistory.begin(),
+        hashHistory.begin() + ply,
+        b.hash
+    ) >= 2; // Neither include the current hash
 }
 
 void ThreadInfo::refresh(Board& b) {
@@ -91,10 +139,10 @@ void ThreadInfo::reset() {
     deepFill(conthist, DEFAULT_HISTORY_VALUE);
     deepFill(capthist, DEFAULT_HISTORY_VALUE);
 
+    presearchHashHistory.clear();
+
     nodes.store(0, std::memory_order_relaxed);
     tbHits.store(0, std::memory_order_relaxed);
     seldepth = 0;
     minNmpPly = 0;
-}
-
 }

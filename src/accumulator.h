@@ -2,21 +2,21 @@
 
 #include "types.h"
 #include "config.h"
-#include "move.h"
+#include "../external/singularity/src/move.h"
 
-using Accumulator = array<i16, HL_SIZE>;
+using Accumulator = std::array<i16, HL_SIZE>;
 
 struct AccumulatorPair {
     alignas(32) Accumulator white;
     alignas(32) Accumulator black;
 
-    void resetAccumulators(const Board& board);
+    void resetAccumulators(const chess::Board& board);
 
-    void update(const Board& board, const Move m, const PieceType toPT);
+    void update(const chess::Board& board, const chess::Move m, const chess::PieceType toPT);
 
-    void addSub(Color stm, Square add, PieceType addPT, Square sub, PieceType subPT);
-    void addSubSub(Color stm, Square add, PieceType addPT, Square sub1, PieceType subPT1, Square sub2, PieceType subPT2);
-    void addAddSubSub(Color stm, Square add1, PieceType addPT1, Square add2, PieceType addPT2, Square sub1, PieceType subPT1, Square sub2, PieceType subPT2);
+    void addSub(chess::Color stm, chess::Square add, chess::PieceType addPT, chess::Square sub, chess::PieceType subPT);
+    void addSubSub(chess::Color stm, chess::Square add, chess::PieceType addPT, chess::Square sub1, chess::PieceType subPT1, chess::Square sub2, chess::PieceType subPT2);
+    void addAddSubSub(chess::Color stm, chess::Square add1, chess::PieceType addPT1, chess::Square add2, chess::PieceType addPT2, chess::Square sub1, chess::PieceType subPT1, chess::Square sub2, chess::PieceType subPT2);
 
     bool operator==(const AccumulatorPair& other) const { return white == other.white && black == other.black; }
 };
