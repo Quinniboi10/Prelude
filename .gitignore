@@ -1,0 +1,12 @@
+# VS Code config
+.vscode
+
+# Engine build
+*.o
+*.d
+
+Singularity*
+!src/Singularity.cpp
+
+# Perf
+perf*
