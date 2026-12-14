@@ -1,19 +1,30 @@
 #pragma once
 
-#include "types.h"
-#include "board.h"
 #include "config.h"
 #include "ttable.h"
+#include "pvlist.h"
 #include "stopwatch.h"
 
-#include <atomic>
-#include <cstring>
+#include "../external/singularity/src/multiarray.h"
+#include "../external/singularity/src/board.h"
+#include "../external/singularity/src/move.h"
+
 #include <thread>
 #include <algorithm>
 
 struct Searcher;
 
-namespace Search {
+struct MoveEvaluation {
+    chess::Move move;
+    i16         eval;
+
+    MoveEvaluation(chess::Move move, i16 eval) {
+        this->move = move;
+        this->eval = eval;
+    }
+};
+
+namespace search {
 struct ThreadInfo;
 struct ThreadStackManager;
 using ConthistSegment = MultiArray<i32, 2, 6, 64>;
@@ -23,8 +34,9 @@ struct SearchStack {
     i64              historyScore;
     i32              reduction;
     ConthistSegment* conthist;
-    Move             excluded;
+    chess::Move      excluded;
     i16              staticEval;
+    bool             fromNull;
 };
 enum ThreadType {
     MAIN      = 1,
@@ -93,9 +105,9 @@ inline bool isLoss(i32 score) { return score <= TB_MATED_IN_MAX_PLY; }
 inline bool isDecisive(i32 score) { return isWin(score) || isLoss(score); }
 inline bool isTBScore(i32 score) { return isDecisive(score) && std::abs(score) <= TB_MATE_SCORE; }
 
-MoveEvaluation iterativeDeepening(Board board, ThreadInfo& thisThread, SearchParams sp, Searcher* searcher = nullptr);
+MoveEvaluation iterativeDeepening(chess::Board board, ThreadInfo& thisThread, SearchParams sp, Searcher* searcher = nullptr);
 
 void bench();
 
-void fillLmrTable();
+void fill_lmr_table();
 }

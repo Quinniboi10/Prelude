@@ -1,12 +1,12 @@
 #pragma once
 
+#include "config.h"
 #include "types.h"
 #include "search.h"
 #include "tunable.h"
+#include "accumulator.h"
 
-#include <utility>
-
-namespace Search {
+namespace search {
 struct ThreadInfo {
     // History is indexed [stm][from][to]
     MultiArray<i32, 2, 64, 64> history;
@@ -19,6 +19,9 @@ struct ThreadInfo {
 
     Stack<AccumulatorPair, MAX_PLY + 1> accumulatorStack;
 
+    std::vector<u64> presearchHashHistory; // Used for moves made before search starts
+    std::array<u64, MAX_PLY + 1> hashHistory;  // Used as a stack during search (like accumulators)
+
     ThreadType type;
 
     TranspositionTable& TT;
@@ -30,7 +33,7 @@ struct ThreadInfo {
     i32              minRootScore;
     i32              maxRootScore;
 
-    MoveList rootMoves;
+    chess::MoveList rootMoves;
 
     usize minNmpPly;
 
@@ -39,39 +42,45 @@ struct ThreadInfo {
     // Copy constructor
     ThreadInfo(const ThreadInfo& other);
 
-    i64 getQuietHistory(Board& b, SearchStack* ss, Move m) const;
+    i64 getQuietHistory(chess::Board& b, SearchStack* ss, chess::Move m) const;
 
-    void updateHist(Color stm, Move m, i32 bonus) {
+    void updateHist(chess::Color stm, chess::Move m, i32 bonus) {
         i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        history[stm][m.from()][m.to()] += clampedBonus - history[stm][m.from()][m.to()] * abs(clampedBonus) / MAX_HISTORY;
+        history[stm][m.from().sq][m.to().sq] += clampedBonus - history[stm][m.from().sq][m.to().sq] * abs(clampedBonus) / MAX_HISTORY;
     }
 
-    i32 getHist(Color stm, Move m) const { return history[stm][m.from()][m.to()]; }
+    i32 getHist(chess::Color stm, chess::Move m) const { return history[stm][m.from().sq][m.to().sq]; }
 
-    void updateCapthist(Board& b, Move m, i32 bonus) {
+    void updateCapthist(chess::Board& b, chess::Move m, i32 bonus) {
         i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        i32& entry = capthist[b.stm][b.getPiece(m.from())][b.getPiece(m.to())][m.to()];
+        i32& entry = capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
         entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
     }
 
-    i32 getCapthist(Board& b, Move m) const {
-        traced_assert(b.pieces() & (1ULL << m.from()));
-        return capthist[b.stm][b.getPiece(m.from())][b.getPiece(m.to())][m.to()]; 
+    i32 getCapthist(chess::Board& b, chess::Move m) const {
+        traced_assert(b.pieces(b.stm).read_sq(m.from()));
+        return capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
     }
 
-    ConthistSegment* getConthistSegment(Board& b, Move m) { return &conthist[b.stm][b.getPiece(m.from())][m.to()]; }
+    ConthistSegment* getConthistSegment(chess::Board& b, chess::Move m) { return &conthist[b.stm][b.read_sq(m.from())][m.to().sq]; }
 
-    void updateConthist(SearchStack* ss, Board& b, Move m, i32 bonus);
+    void updateConthist(SearchStack* ss, chess::Board& b, chess::Move m, i32 bonus);
 
-    i32 getConthist(ConthistSegment* c, Board& b, Move m) const {
+    i32 getConthist(ConthistSegment* c, chess::Board& b, chess::Move m) const {
         traced_assert(c != nullptr);
-        return (*c)[b.stm][b.getPiece(m.from())][m.to()];
+        return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
     }
 
-    ThreadStackManager makeMove(Board& board, Board& newBoard, Move m);
-    ThreadStackManager makeNullMove(Board& newBoard);
+    chess::Board makePresearchMove(const chess::Board& board, chess::Move m);
 
-    void refresh(Board& b);
+    std::pair<chess::Board, ThreadStackManager> makeMove(const chess::Board& board, chess::Move m, SearchStack* ss);
+
+    bool canNullMove(const chess::Board& board, const SearchStack* ss) const;
+    std::pair<chess::Board, ThreadStackManager> makeNullMove(const chess::Board& board, SearchStack* ss);
+
+    bool isDraw(chess::Board& b, usize ply);
+
+    void refresh(chess::Board& b);
 
     void reset();
 };

@@ -2,7 +2,6 @@
 
 #include "nnue.h"
 
-extern bool chess960;
 extern bool tbEnabled;
 extern i32  syzygyDepth;
 extern i32  syzygyProbeLimit;

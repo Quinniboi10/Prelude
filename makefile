@@ -87,11 +87,9 @@ external/singularity/src/assert.h:
 # Download if the net is not specified
 ifeq ($(EVALFILE),$(DEFAULT_NETWORK))
 download: $(DEFAULT_NETWORK) external/singularity/src/assert.h
-	git submodule update --init --recursive
 else
 download: external/singularity/src/assert.h
 	@echo "EVALFILE is set to '$(EVALFILE)', skipping download."
-	git submodule update --init --recursive
 endif
 
 $(DEFAULT_NETWORK):

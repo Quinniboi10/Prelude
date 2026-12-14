@@ -1,16 +1,20 @@
 #pragma once
 
+#include <vector>
+
 #include "types.h"
+
+#include "../external/singularity/src/board.h"
 
 #ifdef TUNE
 struct IndividualOption {
-    string name;
+    std::string name;
     i32 value;
     i32 min;
     i32 max;
     i32 step;
 
-    IndividualOption(string name, i32 value, i32 min, i32 max, i32 step);
+    IndividualOption(std::string name, i32 value, i32 min, i32 max, i32 step);
 
     void setValue(i32 value) { this->value = value; }
 
@@ -19,7 +23,7 @@ struct IndividualOption {
 
 inline std::vector<IndividualOption*> tunables;
 
-inline IndividualOption::IndividualOption(string name, i32 value, i32 min, i32 max, i32 step) {
+inline IndividualOption::IndividualOption(std::string name, i32 value, i32 min, i32 max, i32 step) {
     this->name = name;
     this->value = value;
     this->min = min;
@@ -29,7 +33,7 @@ inline IndividualOption::IndividualOption(string name, i32 value, i32 min, i32 m
     tunables.push_back(this);
 }
 
-static void setTunable(string name, i32 value) {
+static void setTunable(std::string name, i32 value) {
     for (auto tunable : tunables) {
         if (tunable->name == name) {
             tunable->value = value;
@@ -40,18 +44,42 @@ static void setTunable(string name, i32 value) {
 
 static void printTuneUCI() {
     for (auto tunable : tunables)
-        cout << "option name " << tunable->name << " type spin default " << tunable->value << " min " << tunable->min << " max " << tunable->max << endl;
+        std::cout << "option name " << tunable->name << " type spin default " << tunable->value << " min " << tunable->min << " max " << tunable->max << std::endl;
 }
 
 static void printTuneOB() {
     for (auto tunable : tunables)
-        cout << tunable->name << ", int, " << tunable->value << ", " << tunable->min << ", " << tunable->max << ", " << tunable->step << ", 0.002" << endl;
+        std::cout << tunable->name << ", int, " << tunable->value << ", " << tunable->min << ", " << tunable->max << ", " << tunable->step << ", 0.002" << std::endl;
 }
 
 #define Tunable(name, value, min, max) inline IndividualOption name{#name, value, min, max, (max - min) / 20}
 #else
 #define Tunable(name, value, min, max) constexpr i32 name = value
 #endif
+
+// Piece values
+static i32 PAWN_VALUE = 100;
+Tunable(KNIGHT_VALUE, 316, 150, 600);
+Tunable(BISHOP_VALUE, 328, 150, 600);
+Tunable(ROOK_VALUE, 493, 250, 1000);
+Tunable(QUEEN_VALUE, 982, 500, 2000);
+
+inline i32 piece_value(chess::PieceType pt) {
+    switch (pt) {
+        case chess::PAWN:
+            return PAWN_VALUE;
+        case chess::KNIGHT:
+            return KNIGHT_VALUE;
+        case chess::BISHOP:
+            return BISHOP_VALUE;
+        case chess::ROOK:
+            return ROOK_VALUE;
+        case chess::QUEEN:
+            return QUEEN_VALUE;
+        default:
+            return 0;
+    }
+}
 
 // Histories
 Tunable(DEFAULT_HISTORY_VALUE, 5, -200, 200);

@@ -10,10 +10,10 @@ struct Searcher {
     TranspositionTable TT;
     std::atomic<bool>  stopFlag;
     Stopwatch<std::chrono::milliseconds> time;
-    std::unique_ptr<Search::ThreadInfo> mainData = std::make_unique<Search::ThreadInfo>(Search::ThreadType::MAIN, TT, stopFlag);
+    std::unique_ptr<search::ThreadInfo> mainData = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, TT, stopFlag);
     std::thread        mainThread;
 
-    std::vector<Search::ThreadInfo> workerData;
+    std::vector<search::ThreadInfo> workerData;
     std::vector<std::thread>        workers;
 
     Searcher() {
@@ -23,7 +23,7 @@ struct Searcher {
         mainData->reset();
     }
 
-    void start(Board& board, Search::SearchParams sp);
+    void start(chess::Board& board, search::SearchParams sp);
     void stop();
     void waitUntilFinished() const;
 
@@ -37,9 +37,9 @@ struct Searcher {
     void reset() {
         TT.clear();
         mainData->reset();
-        for (Search::ThreadInfo& w : workerData)
+        for (search::ThreadInfo& w : workerData)
             w.reset();
     }
 
-    string searchReport(Board& board, usize depth, i32 score, PvList& pv);
+    std::string searchReport(chess::Board& board, usize depth, i32 score, PvList& pv);
 };

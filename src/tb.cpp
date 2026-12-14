@@ -3,9 +3,16 @@
 
 #include "../external/Pyrrhic/tbprobe.h"
 
+#include <algorithm>
+#include <iostream>
+
+using namespace chess;
+using std::cout;
+using std::endl;
+
 i32 tb::PIECES;
 
-void tb::setPath(const string& path) {
+void tb::setPath(const std::string& path) {
     tbEnabled = path != "<empty>";
     tb_init(path.data());
     cout << "info string found " << TB_NUM_WDL << " wdl entries" << endl;
@@ -17,10 +24,11 @@ void tb::free() { tb_free(); }
 
 TableProbe tb::probePos(const Board& board) {
     // EP square should be 0 if there is no possible EP
-    const Square epSquare = static_cast<Square>(board.epSquare * (board.epSquare != NO_SQUARE));
+    const int epSquare = board.ep_square.is_none() ? 0 : board.ep_square.sq;
 
-    const int result = tb_probe_wdl(board.pieces(WHITE), board.pieces(BLACK), board.pieces(KING), board.pieces(QUEEN), board.pieces(ROOK), board.pieces(BISHOP), board.pieces(KNIGHT),
-                                    board.pieces(PAWN), epSquare, board.stm == WHITE);
+    const int result = tb_probe_wdl(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
+                                    board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
+                                    epSquare, board.stm == WHITE);
     switch (result) {
     case TB_WIN:
         return TableProbe::WIN;
@@ -35,8 +43,8 @@ TableProbe tb::probePos(const Board& board) {
     }
 }
 
-TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board) {
-    rootMoves.length = 0;
+TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board, bool isRepeated) {
+    rootMoves = MoveList{};
 
     const auto fromTB = [&](PyrrhicMove TBMove) {
         PieceType promo;
@@ -65,18 +73,18 @@ TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board) {
     TbRootMoves tbRootMoves{};
 
     // EP square should be 0 if there is no possible EP
-    const Square epSquare = static_cast<Square>(board.epSquare * (board.epSquare != NO_SQUARE));
+    const int epSquare = board.ep_square.is_none() ? 0 : board.ep_square.sq;
 
-    const bool isRepeated = std::count(board.posHistory.begin(), board.posHistory.end(), board.zobrist) == 2;
-
-    int result = tb_probe_root_dtz(board.pieces(WHITE), board.pieces(BLACK), board.pieces(KING), board.pieces(QUEEN), board.pieces(ROOK), board.pieces(BISHOP), board.pieces(KNIGHT),
-                                   board.pieces(PAWN), board.halfMoveClock, epSquare, board.stm == WHITE, isRepeated, &tbRootMoves);
+    int result = tb_probe_root_dtz(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
+                                   board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
+                                   board.halfmove_clock, epSquare, board.stm == WHITE, isRepeated, &tbRootMoves);
 
     if (result == 0) {
         cout << "info string DTZ probe failed, attempting WDL" << endl;
 
-        result = tb_probe_root_wdl(board.pieces(WHITE), board.pieces(BLACK), board.pieces(KING), board.pieces(QUEEN), board.pieces(ROOK), board.pieces(BISHOP), board.pieces(KNIGHT),
-                                   board.pieces(PAWN), board.halfMoveClock, epSquare, board.stm == WHITE, false, &tbRootMoves);
+        result = tb_probe_root_wdl(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
+                                   board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
+                                   board.halfmove_clock, epSquare, board.stm == WHITE, false, &tbRootMoves);
     }
 
     // Terminal state at root or failed probe
@@ -113,7 +121,7 @@ TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board) {
         if (m.tbRank < minRank)
             break;
         const Move move = fromTB(m.move);
-        if (!move.isNull())
+        if (!move.is_null())
             rootMoves.add(move);
     }
 
