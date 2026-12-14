@@ -8,6 +8,9 @@
 
 #include "../external/fmt/fmt/format.h"
 
+#include <cmath>
+#include <iostream>
+#include <string>
 #include <fstream>
 #include <cstring>
 #include <algorithm>

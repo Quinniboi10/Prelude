@@ -1,5 +1,12 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdlib>
+#include <utility>
+#include <vector>
+
 #include "config.h"
 #include "types.h"
 #include "search.h"
@@ -46,7 +53,7 @@ namespace search {
 
         void updateHist(chess::Color stm, chess::Move m, i32 bonus) {
             i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-            history[stm][m.from().sq][m.to().sq] += clampedBonus - history[stm][m.from().sq][m.to().sq] * abs(clampedBonus) / MAX_HISTORY;
+            history[stm][m.from().sq][m.to().sq] += clampedBonus - history[stm][m.from().sq][m.to().sq] * std::abs(clampedBonus) / MAX_HISTORY;
         }
 
         i32 getHist(chess::Color stm, chess::Move m) const {
@@ -56,7 +63,7 @@ namespace search {
         void updateCapthist(chess::Board& b, chess::Move m, i32 bonus) {
             i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
             i32& entry       = capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
-            entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
+            entry += clampedBonus - entry * std::abs(clampedBonus) / MAX_HISTORY;
         }
 
         i32 getCapthist(chess::Board& b, chess::Move m) const {

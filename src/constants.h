@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 #include "types.h"
 
 constexpr u64 INF_U64 = std::numeric_limits<u64>::max();

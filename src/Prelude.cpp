@@ -1,4 +1,9 @@
 ﻿#include <algorithm>
+#include <chrono>
+#include <ios>
+#include <iostream>
+#include <sstream>
+#include <vector>
 #include <bitset>
 #include <atomic>
 #include <thread>

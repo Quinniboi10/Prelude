@@ -9,6 +9,8 @@
 #include "../external/singularity/src/board.h"
 #include "../external/singularity/src/move.h"
 
+#include <chrono>
+#include <cstdlib>
 #include <thread>
 #include <algorithm>
 

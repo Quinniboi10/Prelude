@@ -7,6 +7,12 @@
 
 #include "../external/singularity/src/movegen.h"
 
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <tuple>
+#include <utility>
+
 using namespace chess;
 
 using namespace search;
@@ -60,7 +66,7 @@ void ThreadInfo::updateConthist(SearchStack* ss, Board& b, Move m, int bonus) {
 
     auto updateEntry = [&](int& entry) {
         int clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
+        entry += clampedBonus - entry * std::abs(clampedBonus) / MAX_HISTORY;
     };
 
     if ((ss - 1)->conthist != nullptr)

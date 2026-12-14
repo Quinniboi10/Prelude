@@ -1,6 +1,7 @@
 #include "wdl.h"
 
 #include <cmath>
+#include <algorithm>
 
 using namespace chess;
 
