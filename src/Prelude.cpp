@@ -40,9 +40,9 @@ INCBIN(EVAL, EVALFILE);
 #endif
 
 NNUE nnue;
-bool tbEnabled        = false;
-i32  syzygyDepth      = 1;
-i32  syzygyProbeLimit = 32;
+bool tbEnabled         = false;
+i32 syzygyDepth        = 1;
+i32 syzygyProbeLimit   = 32;
 bool nodesAreSoftNodes = false;
 
 // ****** MAIN ENTRY POINT, HANDLES UCI ******
@@ -61,14 +61,14 @@ int main(int argc, char* argv[]) {
 
     Board board{};
 
-    std::string              command;
+    std::string command;
     std::vector<std::string> tokens;
 
     movegen::initialize_movegen_databases();
     search::fill_lmr_table();
 
     Searcher searcher;
-    
+
     TBManager tbManager;
 
     const auto exists            = [&](const std::string& str, const std::string& sub) { return str.find(" " + sub + " ") != std::string::npos; };
@@ -93,10 +93,10 @@ int main(int argc, char* argv[]) {
         std::string arg1 = argv[1];
         if (arg1 == "bench")
             search::bench();
-        else if (arg1 == "tune-config") {  
-            #ifdef TUNE
+        else if (arg1 == "tune-config") {
+#ifdef TUNE
             printTuneOB();
-            #endif
+#endif
         }
         return 0;
     }
@@ -127,9 +127,9 @@ int main(int argc, char* argv[]) {
             cout << "option name SyzygyProbeLimit type spin default 32 min 3 max 32 " << endl;
             cout << "option name UCI_Chess960 type check default false" << endl;
             cout << "option name Softnodes type check default false" << endl;
-            #ifdef TUNE
+#ifdef TUNE
             printTuneUCI();
-            #endif
+#endif
             cout << "uciok" << endl;
         }
         else if (command == "ucinewgame")
@@ -172,7 +172,7 @@ int main(int argc, char* argv[]) {
 
             if (nodesAreSoftNodes && maxNodes) {
                 softNodes = maxNodes;
-                maxNodes = 0;
+                maxNodes  = 0;
             }
 
             searcher.start(board, search::SearchParams(commandTime, depth, maxNodes, softNodes, mtime, wtime, btime, winc, binc, mate));
@@ -204,10 +204,10 @@ int main(int argc, char* argv[]) {
                 singularity_config.uci_chess960 = tokens[find(tokens, "value") + 1] == "true";
             else if (tokens[2] == "Softnodes")
                 nodesAreSoftNodes = tokens[find(tokens, "value") + 1] == "true";
-            #ifdef TUNE
+#ifdef TUNE
             else
                 setTunable(tokens[2], std::stoi(tokens[find(tokens, "value") + 1]));
-            #endif
+#endif
         }
         else if (command == "stop")
             searcher.stop();

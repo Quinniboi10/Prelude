@@ -16,7 +16,19 @@ struct AccumulatorPair {
 
     void addSub(chess::Color stm, chess::Square add, chess::PieceType addPT, chess::Square sub, chess::PieceType subPT);
     void addSubSub(chess::Color stm, chess::Square add, chess::PieceType addPT, chess::Square sub1, chess::PieceType subPT1, chess::Square sub2, chess::PieceType subPT2);
-    void addAddSubSub(chess::Color stm, chess::Square add1, chess::PieceType addPT1, chess::Square add2, chess::PieceType addPT2, chess::Square sub1, chess::PieceType subPT1, chess::Square sub2, chess::PieceType subPT2);
+    void addAddSubSub(
+        chess::Color stm,
+        chess::Square add1,
+        chess::PieceType addPT1,
+        chess::Square add2,
+        chess::PieceType addPT2,
+        chess::Square sub1,
+        chess::PieceType subPT1,
+        chess::Square sub2,
+        chess::PieceType subPT2
+    );
 
-    bool operator==(const AccumulatorPair& other) const { return white == other.white && black == other.black; }
+    bool operator==(const AccumulatorPair& other) const {
+        return white == other.white && black == other.black;
+    }
 };

@@ -7,92 +7,99 @@
 #include "accumulator.h"
 
 namespace search {
-struct ThreadInfo {
-    // History is indexed [stm][from][to]
-    MultiArray<i32, 2, 64, 64> history;
+    struct ThreadInfo {
+        // History is indexed [stm][from][to]
+        MultiArray<i32, 2, 64, 64> history;
 
-    // Conthist is indexed [last stm][last pt][last to][stm][pt][to]
-    MultiArray<ConthistSegment, 2, 6, 64> conthist;
+        // Conthist is indexed [last stm][last pt][last to][stm][pt][to]
+        MultiArray<ConthistSegment, 2, 6, 64> conthist;
 
-    // Capthist is indexed [stm][pt][captured pt][to]
-    MultiArray<i32, 2, 6, 7, 64> capthist;
+        // Capthist is indexed [stm][pt][captured pt][to]
+        MultiArray<i32, 2, 6, 7, 64> capthist;
 
-    Stack<AccumulatorPair, MAX_PLY + 1> accumulatorStack;
+        Stack<AccumulatorPair, MAX_PLY + 1> accumulatorStack;
 
-    std::vector<u64> presearchHashHistory; // Used for moves made before search starts
-    std::array<u64, MAX_PLY + 1> hashHistory;  // Used as a stack during search (like accumulators)
+        std::vector<u64> presearchHashHistory;     // Used for moves made before search starts
+        std::array<u64, MAX_PLY + 1> hashHistory;  // Used as a stack during search (like accumulators)
 
-    ThreadType type;
+        ThreadType type;
 
-    TranspositionTable& TT;
-    std::atomic<bool>&  breakFlag;
+        TranspositionTable& TT;
+        std::atomic<bool>& breakFlag;
 
-    std::atomic<u64> nodes;
-    std::atomic<u64> tbHits;
-    usize            seldepth;
-    i32              minRootScore;
-    i32              maxRootScore;
+        std::atomic<u64> nodes;
+        std::atomic<u64> tbHits;
+        usize seldepth;
+        i32 minRootScore;
+        i32 maxRootScore;
 
-    chess::MoveList rootMoves;
+        chess::MoveList rootMoves;
 
-    usize minNmpPly;
+        usize minNmpPly;
 
-    ThreadInfo(ThreadType type, TranspositionTable& TT, std::atomic<bool>& breakFlag);
+        ThreadInfo(ThreadType type, TranspositionTable& TT, std::atomic<bool>& breakFlag);
 
-    // Copy constructor
-    ThreadInfo(const ThreadInfo& other);
+        // Copy constructor
+        ThreadInfo(const ThreadInfo& other);
 
-    i64 getQuietHistory(chess::Board& b, SearchStack* ss, chess::Move m) const;
+        i64 getQuietHistory(chess::Board& b, SearchStack* ss, chess::Move m) const;
 
-    void updateHist(chess::Color stm, chess::Move m, i32 bonus) {
-        i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        history[stm][m.from().sq][m.to().sq] += clampedBonus - history[stm][m.from().sq][m.to().sq] * abs(clampedBonus) / MAX_HISTORY;
-    }
+        void updateHist(chess::Color stm, chess::Move m, i32 bonus) {
+            i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
+            history[stm][m.from().sq][m.to().sq] += clampedBonus - history[stm][m.from().sq][m.to().sq] * abs(clampedBonus) / MAX_HISTORY;
+        }
 
-    i32 getHist(chess::Color stm, chess::Move m) const { return history[stm][m.from().sq][m.to().sq]; }
+        i32 getHist(chess::Color stm, chess::Move m) const {
+            return history[stm][m.from().sq][m.to().sq];
+        }
 
-    void updateCapthist(chess::Board& b, chess::Move m, i32 bonus) {
-        i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        i32& entry = capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
-        entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
-    }
+        void updateCapthist(chess::Board& b, chess::Move m, i32 bonus) {
+            i32 clampedBonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
+            i32& entry       = capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
+            entry += clampedBonus - entry * abs(clampedBonus) / MAX_HISTORY;
+        }
 
-    i32 getCapthist(chess::Board& b, chess::Move m) const {
-        traced_assert(b.pieces(b.stm).read_sq(m.from()));
-        return capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
-    }
+        i32 getCapthist(chess::Board& b, chess::Move m) const {
+            traced_assert(b.pieces(b.stm).read_sq(m.from()));
+            return capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
+        }
 
-    ConthistSegment* getConthistSegment(chess::Board& b, chess::Move m) { return &conthist[b.stm][b.read_sq(m.from())][m.to().sq]; }
+        ConthistSegment* getConthistSegment(chess::Board& b, chess::Move m) {
+            return &conthist[b.stm][b.read_sq(m.from())][m.to().sq];
+        }
 
-    void updateConthist(SearchStack* ss, chess::Board& b, chess::Move m, i32 bonus);
+        void updateConthist(SearchStack* ss, chess::Board& b, chess::Move m, i32 bonus);
 
-    i32 getConthist(ConthistSegment* c, chess::Board& b, chess::Move m) const {
-        traced_assert(c != nullptr);
-        return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
-    }
+        i32 getConthist(ConthistSegment* c, chess::Board& b, chess::Move m) const {
+            traced_assert(c != nullptr);
+            return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
+        }
 
-    chess::Board makePresearchMove(const chess::Board& board, chess::Move m);
+        chess::Board makePresearchMove(const chess::Board& board, chess::Move m);
 
-    std::pair<chess::Board, ThreadStackManager> makeMove(const chess::Board& board, chess::Move m, SearchStack* ss);
+        std::pair<chess::Board, ThreadStackManager> makeMove(const chess::Board& board, chess::Move m, SearchStack* ss);
 
-    bool canNullMove(const chess::Board& board, const SearchStack* ss) const;
-    std::pair<chess::Board, ThreadStackManager> makeNullMove(const chess::Board& board, SearchStack* ss);
+        bool canNullMove(const chess::Board& board, const SearchStack* ss) const;
+        std::pair<chess::Board, ThreadStackManager> makeNullMove(const chess::Board& board, SearchStack* ss);
 
-    bool isDraw(chess::Board& b, usize ply);
+        bool isDraw(chess::Board& b, usize ply);
 
-    void refresh(chess::Board& b);
+        void refresh(chess::Board& b);
 
-    void reset();
-};
+        void reset();
+    };
 
-struct ThreadStackManager {
-    ThreadInfo& thisThread;
+    struct ThreadStackManager {
+        ThreadInfo& thisThread;
 
-    explicit ThreadStackManager(ThreadInfo& thisThread) :
-        thisThread(thisThread) {}
+        explicit ThreadStackManager(ThreadInfo& thisThread) :
+            thisThread(thisThread) {
+        }
 
-    ThreadStackManager(const ThreadStackManager& other) = delete;
+        ThreadStackManager(const ThreadStackManager& other) = delete;
 
-    ~ThreadStackManager() { thisThread.accumulatorStack.pop(); }
-};
+        ~ThreadStackManager() {
+            thisThread.accumulatorStack.pop();
+        }
+    };
 }

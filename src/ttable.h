@@ -9,12 +9,12 @@
 #include <cstring>
 
 struct Transposition {
-    u64  zobrist;
+    u64 zobrist;
     chess::Move move;
-    i16  score;
-    u8   flag;
-    u8   depth;
-    u8   age;
+    i16 score;
+    u8 flag;
+    u8 depth;
+    u8 age;
 
     Transposition();
     Transposition(u64 zobristKey, chess::Move bestMove, u8 flag, i16 score, u8 depth);
@@ -22,7 +22,7 @@ struct Transposition {
 
 class TranspositionTable {
     Transposition* table;
-    u8             age;
+    u8 age;
 
    public:
     u64 size;

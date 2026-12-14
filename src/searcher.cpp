@@ -10,14 +10,14 @@ using std::endl;
 using std::cout;
 
 void Searcher::start(Board& board, search::SearchParams sp) {
-    time           = sp.time;
-    mainData->nodes = 0;
+    time             = sp.time;
+    mainData->nodes  = 0;
     mainData->tbHits = 0;
-    mainThread     = std::thread(search::iterativeDeepening, board, std::ref(*mainData), sp, this);
+    mainThread       = std::thread(search::iterativeDeepening, board, std::ref(*mainData), sp, this);
 
     for (auto& i : workerData) {
-        i.nodes = 0;
-        i.tbHits = 0;
+        i.nodes                = 0;
+        i.tbHits               = 0;
         i.presearchHashHistory = mainData->presearchHashHistory;
         workers.emplace_back(search::iterativeDeepening, board, std::ref(i), sp, nullptr);
     }
@@ -66,14 +66,14 @@ std::string Searcher::searchReport(Board& board, usize depth, i32 score, PvList&
 
     score = std::clamp(score, mainData->minRootScore, mainData->maxRootScore);
 
-    #ifndef NDEBUG
+#ifndef NDEBUG
     if (search::isTBScore(score)) {
         if (search::isWin(score))
             cout << "info string TB win found in " << search::TB_MATE_SCORE - score << " ply" << endl;
         else if (search::isLoss(score))
             cout << "info string TB loss found in " << search::TB_MATE_SCORE + score << " ply" << endl;
     }
-    #endif
+#endif
 
     ans << "info depth " << depth << " seldepth " << mainData->seldepth << " time " << time.elapsed() << " hashfull " << TT.hashfull() << " nodes " << nodes;
     if (time.elapsed() > 0)

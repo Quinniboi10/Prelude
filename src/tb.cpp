@@ -20,26 +20,37 @@ void tb::setPath(const std::string& path) {
     PIECES = std::min(TB_LARGEST, syzygyProbeLimit);
 }
 
-void tb::free() { tb_free(); }
+void tb::free() {
+    tb_free();
+}
 
 TableProbe tb::probePos(const Board& board) {
     // EP square should be 0 if there is no possible EP
     const int epSquare = board.ep_square.is_none() ? 0 : board.ep_square.sq;
 
-    const int result = tb_probe_wdl(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
-                                    board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
-                                    epSquare, board.stm == WHITE);
+    const int result = tb_probe_wdl(
+        board.pieces(WHITE).as_u64(),
+        board.pieces(BLACK).as_u64(),
+        board.pieces(KING).as_u64(),
+        board.pieces(QUEEN).as_u64(),
+        board.pieces(ROOK).as_u64(),
+        board.pieces(BISHOP).as_u64(),
+        board.pieces(KNIGHT).as_u64(),
+        board.pieces(PAWN).as_u64(),
+        epSquare,
+        board.stm == WHITE
+    );
     switch (result) {
-    case TB_WIN:
-        return TableProbe::WIN;
-    case TB_DRAW:
-    case TB_CURSED_WIN:
-    case TB_BLESSED_LOSS:
-        return TableProbe::DRAW;
-    case TB_LOSS:
-        return TableProbe::LOSS;
-    default:
-        return TableProbe::FAILED;
+        case TB_WIN:
+            return TableProbe::WIN;
+        case TB_DRAW:
+        case TB_CURSED_WIN:
+        case TB_BLESSED_LOSS:
+            return TableProbe::DRAW;
+        case TB_LOSS:
+            return TableProbe::LOSS;
+        default:
+            return TableProbe::FAILED;
     }
 }
 
@@ -59,8 +70,8 @@ TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board, bool isRepeate
         else
             promo = NO_PIECE_TYPE;
 
-        const Square    from  = static_cast<Square>(PYRRHIC_MOVE_FROM(TBMove));
-        const Square    to    = static_cast<Square>(PYRRHIC_MOVE_TO(TBMove));
+        const Square from = static_cast<Square>(PYRRHIC_MOVE_FROM(TBMove));
+        const Square to   = static_cast<Square>(PYRRHIC_MOVE_TO(TBMove));
 
         if (promo != NO_PIECE_TYPE)
             return Move(from, to, promo);
@@ -75,16 +86,40 @@ TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board, bool isRepeate
     // EP square should be 0 if there is no possible EP
     const int epSquare = board.ep_square.is_none() ? 0 : board.ep_square.sq;
 
-    int result = tb_probe_root_dtz(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
-                                   board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
-                                   board.halfmove_clock, epSquare, board.stm == WHITE, isRepeated, &tbRootMoves);
+    int result = tb_probe_root_dtz(
+        board.pieces(WHITE).as_u64(),
+        board.pieces(BLACK).as_u64(),
+        board.pieces(KING).as_u64(),
+        board.pieces(QUEEN).as_u64(),
+        board.pieces(ROOK).as_u64(),
+        board.pieces(BISHOP).as_u64(),
+        board.pieces(KNIGHT).as_u64(),
+        board.pieces(PAWN).as_u64(),
+        board.halfmove_clock,
+        epSquare,
+        board.stm == WHITE,
+        isRepeated,
+        &tbRootMoves
+    );
 
     if (result == 0) {
         cout << "info string DTZ probe failed, attempting WDL" << endl;
 
-        result = tb_probe_root_wdl(board.pieces(WHITE).as_u64(), board.pieces(BLACK).as_u64(), board.pieces(KING).as_u64(), board.pieces(QUEEN).as_u64(),
-                                   board.pieces(ROOK).as_u64(), board.pieces(BISHOP).as_u64(), board.pieces(KNIGHT).as_u64(), board.pieces(PAWN).as_u64(),
-                                   board.halfmove_clock, epSquare, board.stm == WHITE, false, &tbRootMoves);
+        result = tb_probe_root_wdl(
+            board.pieces(WHITE).as_u64(),
+            board.pieces(BLACK).as_u64(),
+            board.pieces(KING).as_u64(),
+            board.pieces(QUEEN).as_u64(),
+            board.pieces(ROOK).as_u64(),
+            board.pieces(BISHOP).as_u64(),
+            board.pieces(KNIGHT).as_u64(),
+            board.pieces(PAWN).as_u64(),
+            board.halfmove_clock,
+            epSquare,
+            board.stm == WHITE,
+            false,
+            &tbRootMoves
+        );
     }
 
     // Terminal state at root or failed probe
@@ -95,7 +130,7 @@ TableProbe tb::probeRoot(MoveList& rootMoves, const Board& board, bool isRepeate
     std::sort(&tbRootMoves.moves[0], &tbRootMoves.moves[tbRootMoves.size], [](auto a, auto b) { return a.tbRank > b.tbRank; });
 
     TableProbe wdl;
-    i32        minRank;
+    i32 minRank;
 
     const TbRootMove& best = tbRootMoves.moves[0];
 

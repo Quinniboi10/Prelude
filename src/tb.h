@@ -12,16 +12,16 @@ enum class TableProbe {
 };
 
 namespace tb {
-extern i32 PIECES;
+    extern i32 PIECES;
 
-void setPath(const std::string& path);
+    void setPath(const std::string& path);
 
-void free();
+    void free();
 
 
-TableProbe probePos(const chess::Board& board);
+    TableProbe probePos(const chess::Board& board);
 
-TableProbe probeRoot(chess::MoveList& rootMoves, const chess::Board& board, bool isRepeated);
+    TableProbe probeRoot(chess::MoveList& rootMoves, const chess::Board& board, bool isRepeated);
 }
 
 struct TBManager {

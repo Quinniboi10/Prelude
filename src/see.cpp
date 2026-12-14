@@ -21,10 +21,10 @@ bool see(Board& b, Move m, int threshold) {
     if (swap <= 0)
         return true;
 
-    BitBoard   occ       = b.pieces().disable(from).disable_unchecked(to);
-    Color stm       = b.stm;
-    BitBoard   attackers = b.attackers_to(to, occ);
-    BitBoard   stmAttackers, bb;
+    BitBoard occ       = b.pieces().disable(from).disable_unchecked(to);
+    Color stm          = b.stm;
+    BitBoard attackers = b.attackers_to(to, occ);
+    BitBoard stmAttackers, bb;
 
     int res = 1;
 

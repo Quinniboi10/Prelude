@@ -8,13 +8,13 @@
 
 struct Searcher {
     TranspositionTable TT;
-    std::atomic<bool>  stopFlag;
+    std::atomic<bool> stopFlag;
     Stopwatch<std::chrono::milliseconds> time;
     std::unique_ptr<search::ThreadInfo> mainData = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, TT, stopFlag);
-    std::thread        mainThread;
+    std::thread mainThread;
 
     std::vector<search::ThreadInfo> workerData;
-    std::vector<std::thread>        workers;
+    std::vector<std::thread> workers;
 
     Searcher() {
         TT.clear();

@@ -29,7 +29,7 @@ struct NNUE {
 
     void loadNetwork(const std::string& filepath);
 
-    int  forwardPass(const chess::Board* board, const AccumulatorPair& accumulators);
+    int forwardPass(const chess::Board* board, const AccumulatorPair& accumulators);
     void showBuckets(const chess::Board* board, const AccumulatorPair& accumulators);
 
     i16 evaluate(const chess::Board& board, search::ThreadInfo& thisThread);

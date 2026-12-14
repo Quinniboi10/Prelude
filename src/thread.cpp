@@ -20,12 +20,12 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& TT, std::atomic<bool
     deepFill(capthist, DEFAULT_HISTORY_VALUE);
     breakFlag.store(false, std::memory_order_relaxed);
 
-    nodes            = 0;
-    tbHits           = 0;
-    seldepth         = 0;
-    minRootScore     = -MATE_SCORE;
-    maxRootScore     = MATE_SCORE;
-    minNmpPly        = 0;
+    nodes        = 0;
+    tbHits       = 0;
+    seldepth     = 0;
+    minRootScore = -MATE_SCORE;
+    maxRootScore = MATE_SCORE;
+    minNmpPly    = 0;
 }
 ThreadInfo::ThreadInfo(const ThreadInfo& other) :
     history(other.history),
@@ -72,12 +72,12 @@ void ThreadInfo::updateConthist(SearchStack* ss, Board& b, Move m, int bonus) {
 
 Board ThreadInfo::makePresearchMove(const Board& board, Move m) {
     presearchHashHistory.push_back(board.hash);
-    
+
     return board.move(m);
 }
 
 std::pair<Board, ThreadStackManager> ThreadInfo::makeMove(const Board& board, Move m, SearchStack* ss) {
-    Board new_board = board.move(m);
+    Board new_board    = board.move(m);
     (ss + 1)->fromNull = false;
 
     accumulatorStack.push(accumulatorStack.top());
@@ -91,7 +91,7 @@ bool ThreadInfo::canNullMove(const chess::Board& board, const SearchStack* ss) c
 }
 
 std::pair<Board, ThreadStackManager> ThreadInfo::makeNullMove(const Board& board, SearchStack* ss) {
-    Board new_board = board.null_move();
+    Board new_board    = board.null_move();
     (ss + 1)->fromNull = true;
 
     accumulatorStack.push(accumulatorStack.top());
@@ -99,22 +99,23 @@ std::pair<Board, ThreadStackManager> ThreadInfo::makeNullMove(const Board& board
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
 
-bool ThreadInfo::isDraw(chess::Board &b, usize ply) {
+bool ThreadInfo::isDraw(chess::Board& b, usize ply) {
     // 50 move rule
     if (b.halfmove_clock >= 100)
         return movegen::generate_moves(b, movegen::ALL_MOVES).size() != 0;
 
     // Insufficient material
-    if (b.pieces(PAWN).as_u64() == 0                                            // No pawns
-        && b.pieces(QUEEN).as_u64() == 0                                        // No queens
-        && b.pieces(ROOK).as_u64() == 0                                         // No rooks
-        && ((b.pieces(BISHOP).as_u64() & LIGHT_SQ_BB) == 0                      // No light sq bishops
-            || (b.pieces(BISHOP).as_u64() & DARK_SQ_BB) == 0)                   // OR no dark sq bishops
-        && ((b.pieces(BISHOP).as_u64() == 0 || b.pieces(KNIGHT).as_u64()) == 0) // Not bishop + knight
-        && b.pieces(KNIGHT).popcount() < 2)                                     // Under 2 knights
+    if (b.pieces(PAWN).as_u64() == 0                                             // No pawns
+        && b.pieces(QUEEN).as_u64() == 0                                         // No queens
+        && b.pieces(ROOK).as_u64() == 0                                          // No rooks
+        && ((b.pieces(BISHOP).as_u64() & LIGHT_SQ_BB) == 0                       // No light sq bishops
+            || (b.pieces(BISHOP).as_u64() & DARK_SQ_BB) == 0)                    // OR no dark sq bishops
+        && ((b.pieces(BISHOP).as_u64() == 0 || b.pieces(KNIGHT).as_u64()) == 0)  // Not bishop + knight
+        && b.pieces(KNIGHT).popcount() < 2)                                      // Under 2 knights
         return true;
 
     // Threefold
+    // clang-format off
     return std::count(
         presearchHashHistory.begin(),
         presearchHashHistory.end(),
@@ -124,6 +125,7 @@ bool ThreadInfo::isDraw(chess::Board &b, usize ply) {
         hashHistory.begin() + ply,
         b.hash
     ) >= 2; // Neither include the current hash
+    // clang-format on
 }
 
 void ThreadInfo::refresh(Board& b) {
@@ -143,6 +145,6 @@ void ThreadInfo::reset() {
 
     nodes.store(0, std::memory_order_relaxed);
     tbHits.store(0, std::memory_order_relaxed);
-    seldepth = 0;
+    seldepth  = 0;
     minNmpPly = 0;
 }
