@@ -564,11 +564,11 @@ namespace search {
             if (is_main)
                 cout << searcher->search_report(board, curr_depth, score, ss->pv) << endl;
 
-            if (sp.soft_nodes > 0 && count_nodes() > sp.soft_nodes)
-                break;
-
             last_score = score;
             last_pv    = ss->pv;
+
+            if (sp.soft_nodes > 0 && count_nodes() > sp.soft_nodes)
+                break;
 
             if (is_main) {
                 // Go mate
