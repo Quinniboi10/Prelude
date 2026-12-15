@@ -1,5 +1,6 @@
 ﻿#include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <ios>
 #include <iostream>
 #include <iterator>
@@ -10,6 +11,7 @@
 #include <string>
 
 #include "tb.h"
+#include "datagen.h"
 #include "nnue.h"
 #include "util.h"
 #include "search.h"
@@ -121,6 +123,14 @@ int main(int argc, char* argv[]) {
 #ifdef TUNE
             print_tune_ob();
 #endif
+        }
+        else if (arg1.substr(0, 7) == "genfens") {
+            u64 num_fens = std::stoull(get_value_following(arg1, "genfens", 1));
+            u64 seed     = std::stoull(get_value_following(arg1, "seed", std::time(nullptr)));
+
+            cout << "info string Generating " << num_fens << " starting positions" << endl;
+
+            datagen::gen_fens(num_fens, seed, *searcher.main_data);
         }
         return 0;
     }
