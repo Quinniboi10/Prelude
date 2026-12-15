@@ -62,7 +62,7 @@ namespace search {
             return tt_entry->score;
         }
 
-        int static_eval = nnue.evaluate(board, this_thread);
+        int static_eval = this_thread.eval(board);
         if (ply >= MAX_PLY)
             return static_eval;
         if constexpr (is_pv)
@@ -220,7 +220,7 @@ namespace search {
             depth--;
 
         ss->conthist    = nullptr;
-        ss->static_eval = nnue.evaluate(board, this_thread);
+        ss->static_eval = this_thread.eval(board);
 
         bool improving     = (ss - 2)->static_eval < ss->static_eval;
         bool opp_worsening = (ss - 1)->static_eval > -ss->static_eval;

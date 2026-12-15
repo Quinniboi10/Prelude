@@ -2,17 +2,16 @@
 #include <chrono>
 #include <ios>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <vector>
-#include <bitset>
-#include <atomic>
-#include <thread>
+#include <span>
+#include <fstream>
 #include <string>
 
 #include "tb.h"
-#include "util.h"
 #include "nnue.h"
-#include "types.h"
+#include "util.h"
 #include "search.h"
 #include "ttable.h"
 #include "tunable.h"
@@ -44,7 +43,10 @@ using std::endl;
 INCBIN(EVAL, EVALFILE);
 #endif
 
-NNUE nnue;
+#ifndef EVALFILE
+const std::string EVALFILE = "PLACEHOLDER NNUE EVALFILE";
+#endif
+
 bool tb_enabled           = false;
 i32 syzygy_depth          = 1;
 i32 syzygy_probe_limit    = 32;
@@ -52,13 +54,30 @@ bool nodes_are_soft_nodes = false;
 
 // ****** MAIN ENTRY POINT, HANDLES UCI ******
 int main(int argc, char* argv[]) {
-    auto load_default_net = [&]([[maybe_unused]] bool warn_msvc = false) {
+    const auto load_net_from_file = [](const std::string& path) {
+        auto result = [&path]() {
+            std::ifstream stream(path, std::ios::binary);
+            const auto buf = std::vector<char>(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+            return nnue->Load(std::as_bytes(std::span(buf)));
+        }();
+        if (!result) {
+            std::cerr << result.Message() << std::endl;
+            std::exit(1);
+        }
+        cout << "info string Loaded " << path << endl;
+    };
+
+    const auto load_default_net = [&]([[maybe_unused]] bool warn_msvc = false) {
 #if defined(_MSC_VER) && !defined(__clang__)
-        nnue.load_network(EVALFILE);
+        load_net_from_file(EVALFILE);
         if (warn_msvc)
             std::cerr << "WARNING: This file was compiled with MSVC, this means that an nnue was NOT embedded into the exe." << endl;
 #else
-        nnue = *reinterpret_cast<const NNUE*>(gEVALData);
+        auto result = nnue->Load(std::span<const std::byte>(reinterpret_cast<const std::byte*>(gEVALData), gEVALSize));
+        if (!result) {
+            std::cerr << result.Message() << std::endl;
+            std::exit(1);
+        }
 #endif
     };
 
@@ -195,7 +214,7 @@ int main(int argc, char* argv[]) {
                 if (value == "internal")
                     load_default_net();
                 else
-                    nnue.load_network(value);
+                    load_net_from_file(value);
             }
             else if (tokens[2] == "SyzygyPath")
                 tb::set_path(merge_from_index(tokens, find(tokens, "value") + 1));
@@ -240,8 +259,7 @@ int main(int argc, char* argv[]) {
             search::bench();
         else if (command == "debug.eval") {
             searcher.main_data->refresh(board);
-            cout << "Raw eval: " << nnue.forward_pass(&board, searcher.main_data->accumulator_stack.top()) << endl;
-            nnue.show_buckets(&board, searcher.main_data->accumulator_stack.top());
+            cout << "Raw eval: " << searcher.main_data->eval(board) << endl;
         }
         else if (command == "debug.moves") {
             MoveList moves = movegen::generate_moves(board, chess::movegen::ALL_MOVES);

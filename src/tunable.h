@@ -125,8 +125,8 @@ tunable(FUTILITY_PRUNING_SCALAR, 78);
 constexpr int SE_MIN_DEPTH = 8;
 tunable(SE_DOUBLE_MARGIN, 30);
 
-tunable(LMR_QUIET_CONST, 1456);  // Quantized by 1024
-tunable(LMR_NOISY_CONST, 202);  // Quantized by 1024
+tunable(LMR_QUIET_CONST, 1456);    // Quantized by 1024
+tunable(LMR_NOISY_CONST, 202);     // Quantized by 1024
 tunable(LMR_QUIET_DIVISOR, 2835);  // Quantized by 1024
 tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
 tunable(LMR_NONPV, 1046);
@@ -146,4 +146,4 @@ tunable(QS_FUTILITY_MARGIN, 104);
 
 // Time management
 tunable(DEFAULT_MOVES_TO_GO, 19018);  // Quantized by 1024
-tunable(INC_DIVISOR, 2156);  // Quantized by 1024
+tunable(INC_DIVISOR, 2156);           // Quantized by 1024
