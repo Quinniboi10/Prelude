@@ -337,7 +337,7 @@ namespace search {
                 }
 
                 // SEE pruning
-                if (!see(board, m, SEE_PRUNING_DEPTH_SCALAR * depth))
+                if (!see(board, m, board.is_capture(m) ? SEE_NOISY_SCALAR * depth : SEE_QUIET_SCALAR * depth * depth))
                     continue;
             }
 
