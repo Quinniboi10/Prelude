@@ -2,10 +2,9 @@
 
 #include "nnue.h"
 
-extern bool chess960;
-extern bool tbEnabled;
-extern i32  syzygyDepth;
-extern i32  syzygyProbeLimit;
+extern bool tb_enabled;
+extern i32 syzygy_depth;
+extern i32 syzygy_probe_limit;
 extern NNUE nnue;
 
 extern MultiArray<u64, 64, 64> LINE;

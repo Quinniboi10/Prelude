@@ -1,7 +1,9 @@
 #pragma once
 
+#include <string>
+
 #include "types.h"
-#include "move.h"
+#include "../external/singularity/src/move.h"
 #include "globals.h"
 
 enum class TableProbe {
@@ -12,21 +14,21 @@ enum class TableProbe {
 };
 
 namespace tb {
-extern i32 PIECES;
+    extern i32 pieces;
 
-void setPath(const string& path);
+    void set_path(const std::string& path);
 
-void free();
+    void free();
 
 
-TableProbe probePos(const Board& board);
+    TableProbe probe_pos(const chess::Board& board);
 
-TableProbe probeRoot(MoveList& rootMoves, const Board& board);
+    TableProbe probe_root(chess::MoveList& root_moves, const chess::Board& board, bool is_repeated);
 }
 
 struct TBManager {
     ~TBManager() {
-        if (tbEnabled)
+        if (tb_enabled)
             tb::free();
     }
 };

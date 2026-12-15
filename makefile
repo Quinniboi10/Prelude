@@ -21,7 +21,7 @@ endif
 
 # Compiler and flags
 CXX      := clang++
-CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++20 -DNDEBUG
+CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++23 -DNDEBUG
 
 ifeq ($(OS),Windows_NT)
   ARCH := $(PROCESSOR_ARCHITECTURE)
@@ -39,27 +39,32 @@ else
   ARCHFLAGS := -mcpu=native
 endif
 
-
 # Default target executable name and evaluation file path
 EXE      ?= Prelude$(EXE_EXT)
 EVALFILE ?= $(DEFAULT_NETWORK)
 
 # Source and object files
 SRCS     := $(wildcard ./src/*.cpp)
+SRCS     += $(wildcard ./external/singularity/src/*.cpp)
 SRCS     += ./external/fmt/format.cpp
 SRCS     += ./external/Pyrrhic/tbprobe.cpp
 OBJS     := $(SRCS:.cpp=.o)
 DEPS     := $(OBJS:.o=.d)
 
 # Default target
+.DEFAULT_GOAL := all
+.PHONY: all build download
+
 all: download
-all: $(EXE)
+	$(MAKE) build
+
+build: $(EXE)
 
 # Build the objects
-%.o: %.cpp
+%.o: %.cpp $(EVALFILE)
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(GIT_HEAD_COMMIT_ID_DEF) -DEVALFILE="\"$(EVALFILE)\"" -c $< -o $@
 
-CXXFLAGS += -MMD -MP
+override CXXFLAGS += -MMD -MP
 -include $(DEPS)
 
 # Link the executable
@@ -70,7 +75,7 @@ $(EXE): $(OBJS)
 NET_BASE_URL := https://git.nocturn9x.space/Quinniboi10/Prelude-Nets/raw/branch/main
 
 # Files for make clean
-CLEAN_STUFF := $(EXE) Prelude.exp Prelude.lib Prelude.pdb $(OBJS) $(DEPS) $(DEFAULT_NETWORK)
+CLEAN_STUFF := $(EXE) Prelude.exp Prelude.lib Prelude.pdb $(OBJS) $(DEPS)
 ifeq ($(OS),Windows_NT)
     CLEAN_STUFF := $(subst /,\\,$(CLEAN_STUFF))
 endif
@@ -86,22 +91,20 @@ endif
 $(DEFAULT_NETWORK):
 	curl -L -o $@ $(NET_BASE_URL)/$@
 
-# Debug build
 .PHONY: debug
-debug: clean
-debug: CXXFLAGS = -march=native -std=c++20 -O3 -fsanitize=address,undefined -fno-finite-math-only -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra
-debug: all
+debug:
+	$(MAKE) all \
+		CXXFLAGS="-march=native -std=c++23 -O3 -fsanitize=address,undefined -fno-finite-math-only -glldb -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra" \
+		LINKFLAGS="$(LINKFLAGS) -lstdc++exp"
 
-# Debug build
 .PHONY: profile
-profile: clean
-profile: CXXFLAGS = -O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++20 -fno-omit-frame-pointer -DNDEBUG
-profile: all
+profile:
+	$(MAKE) all \
+		CXXFLAGS="-O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fno-omit-frame-pointer -DNDEBUG"
 
-# Force rebuild
 .PHONY: force
 force: clean
-force: all
+	$(MAKE) all
 
 # Clean up
 .PHONY: clean

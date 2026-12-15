@@ -1,29 +1,40 @@
 #include "searcher.h"
-#include "types.h"
 #include "search.h"
 #include "globals.h"
 #include "wdl.h"
 
+#include <atomic>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <thread>
 #include <algorithm>
 
-void Searcher::start(Board& board, Search::SearchParams sp) {
-    time           = sp.time;
-    mainData->nodes = 0;
-    mainData->tbHits = 0;
-    mainThread     = std::thread(Search::iterativeDeepening, board, std::ref(*mainData), sp, this);
+using namespace chess;
+using std::endl;
+using std::cout;
 
-    for (auto& i : workerData) {
-        i.nodes = 0;
-        i.tbHits = 0;
-        workers.emplace_back(Search::iterativeDeepening, board, std::ref(i), sp, nullptr);
+void Searcher::start(Board& board, search::SearchParams sp) {
+    time               = sp.time;
+    main_data->nodes   = 0;
+    main_data->tb_hits = 0;
+    main_thread        = std::thread(search::iterative_deepening, board, std::ref(*main_data), sp, this);
+
+    for (auto& i : worker_data) {
+        i.nodes                  = 0;
+        i.tb_hits                = 0;
+        i.presearch_hash_history = main_data->presearch_hash_history;
+        workers.emplace_back(search::iterative_deepening, board, std::ref(i), sp, nullptr);
     }
 }
 
 void Searcher::stop() {
-    stopFlag.store(true, std::memory_order_relaxed);
+    stop_flag.store(true, std::memory_order_relaxed);
 
-    if (mainThread.joinable())
-        mainThread.join();
+    if (main_thread.joinable())
+        main_thread.join();
 
     if (!workers.empty())
         for (std::thread& t : workers)
@@ -33,62 +44,62 @@ void Searcher::stop() {
     workers.clear();
 }
 
-void Searcher::waitUntilFinished() const {
-    while (!stopFlag.load(std::memory_order_acquire)) {
+void Searcher::wait_until_finished() const {
+    while (!stop_flag.load(std::memory_order_acquire)) {
         std::this_thread::yield();
     }
 }
 
-void Searcher::makeThreads(int threads) {
+void Searcher::make_threads(int threads) {
     threads -= 1;
 
     stop();
-    workerData.clear();
+    worker_data.clear();
 
     for (int i = 0; i < threads; i++)
-        workerData.emplace_back(Search::ThreadType::SECONDARY, TT, stopFlag);
+        worker_data.emplace_back(search::ThreadType::SECONDARY, tt, stop_flag);
 }
 
-string Searcher::searchReport(Board& board, usize depth, i32 score, PvList& pv) {
+std::string Searcher::search_report(Board& board, usize depth, i32 score, PVList& pv) {
     std::ostringstream ans;
 
-    u64 nodes = mainData->nodes;
-    for (Search::ThreadInfo& t : workerData)
+    u64 nodes = main_data->nodes;
+    for (search::ThreadInfo& t : worker_data)
         nodes += t.nodes;
 
-    u64 tbHits = mainData->tbHits;
-    for (Search::ThreadInfo& t : workerData)
-        nodes += t.tbHits;
+    u64 tb_hits = main_data->tb_hits;
+    for (search::ThreadInfo& t : worker_data)
+        nodes += t.tb_hits;
 
-    score = std::clamp(score, mainData->minRootScore, mainData->maxRootScore);
+    score = std::clamp(score, main_data->min_root_score, main_data->max_root_score);
 
-    #ifndef NDEBUG
-    if (Search::isTBScore(score)) {
-        if (Search::isWin(score))
-            cout << "info string TB win found in " << Search::TB_MATE_SCORE - score << " ply" << endl;
-        else if (Search::isLoss(score))
-            cout << "info string TB loss found in " << Search::TB_MATE_SCORE + score << " ply" << endl;
+#ifndef NDEBUG
+    if (search::is_tb_score(score)) {
+        if (search::is_win(score))
+            cout << "info string TB win found in " << search::TB_MATE_SCORE - score << " ply" << endl;
+        else if (search::is_loss(score))
+            cout << "info string TB loss found in " << search::TB_MATE_SCORE + score << " ply" << endl;
     }
-    #endif
+#endif
 
-    ans << "info depth " << depth << " seldepth " << mainData->seldepth << " time " << time.elapsed() << " hashfull " << TT.hashfull() << " nodes " << nodes;
+    ans << "info depth " << depth << " seldepth " << main_data->seldepth << " time " << time.elapsed() << " hashfull " << tt.hashfull() << " nodes " << nodes;
     if (time.elapsed() > 0)
         ans << " nps " << nodes * 1000 / time.elapsed();
-    if (tbEnabled)
-        ans << " tbhits " << tbHits;
+    if (tb_enabled)
+        ans << " tbhits " << tb_hits;
 
     ans << " score ";
     // Don't report mate scores if it's from the TB
-    if (Search::isDecisive(score) && !Search::isTBScore(score)) {
+    if (search::is_decisive(score) && !search::is_tb_score(score)) {
         ans << "mate ";
-        ans << ((score < 0) ? "-" : "") << (Search::MATE_SCORE - std::abs(score)) / 2 + 1;
+        ans << ((score < 0) ? "-" : "") << (search::MATE_SCORE - std::abs(score)) / 2 + 1;
     }
     else
-        ans << "cp " << (Search::isTBScore(score) ? score : scaleEval(score, board));
+        ans << "cp " << (search::is_tb_score(score) ? score : scale_eval(score, board));
 
     ans << " pv";
     for (Move m : pv)
-        ans << " " << m;
+        ans << " " << m.str();
 
     return ans.str();
 }

@@ -1,107 +1,112 @@
 #include "accumulator.h"
 #include "globals.h"
 #include "nnue.h"
-#include "board.h"
+#include "../external/singularity/src/board.h"
 
-void AccumulatorPair::resetAccumulators(const Board& board) {
-    u64 whitePieces = board.pieces(WHITE);
-    u64 blackPieces = board.pieces(BLACK);
+using namespace chess;
 
-    white = nnue.hiddenLayerBias;
-    black = nnue.hiddenLayerBias;
+void AccumulatorPair::reset_accumulators(const Board& board) {
+    BitBoard white_pieces = board.pieces(WHITE);
+    BitBoard black_pieces = board.pieces(BLACK);
 
-    while (whitePieces) {
-        Square sq = popLSB(whitePieces);
+    white = nnue.hl_bias;
+    black = nnue.hl_bias;
 
-        usize whiteInputFeature = NNUE::feature(WHITE, WHITE, board.getPiece(sq), sq);
-        usize blackInputFeature = NNUE::feature(BLACK, WHITE, board.getPiece(sq), sq);
+    while (white_pieces) {
+        Square sq = white_pieces.pop_lsb();
+
+        usize white_input_feature = NNUE::feature(WHITE, WHITE, board.read_sq(sq), sq);
+        usize black_input_feature = NNUE::feature(BLACK, WHITE, board.read_sq(sq), sq);
 
         for (usize i = 0; i < HL_SIZE; i++) {
-            white[i] += nnue.weightsToHL[whiteInputFeature * HL_SIZE + i];
-            black[i] += nnue.weightsToHL[blackInputFeature * HL_SIZE + i];
+            white[i] += nnue.to_hl_weights[white_input_feature * HL_SIZE + i];
+            black[i] += nnue.to_hl_weights[black_input_feature * HL_SIZE + i];
         }
     }
 
-    while (blackPieces) {
-        Square sq = popLSB(blackPieces);
+    while (black_pieces) {
+        Square sq = black_pieces.pop_lsb();
 
-        usize whiteInputFeature = NNUE::feature(WHITE, BLACK, board.getPiece(sq), sq);
-        usize blackInputFeature = NNUE::feature(BLACK, BLACK, board.getPiece(sq), sq);
+        usize white_input_feature = NNUE::feature(WHITE, BLACK, board.read_sq(sq), sq);
+        usize black_input_feature = NNUE::feature(BLACK, BLACK, board.read_sq(sq), sq);
 
         for (usize i = 0; i < HL_SIZE; i++) {
-            white[i] += nnue.weightsToHL[whiteInputFeature * HL_SIZE + i];
-            black[i] += nnue.weightsToHL[blackInputFeature * HL_SIZE + i];
+            white[i] += nnue.to_hl_weights[white_input_feature * HL_SIZE + i];
+            black[i] += nnue.to_hl_weights[black_input_feature * HL_SIZE + i];
         }
     }
 }
 
-void AccumulatorPair::update(const Board& board, const Move m, const PieceType toPT) {
-    const Color     stm   = ~board.stm;
-    const Square    from  = m.from();
-    const Square    to    = m.to();
-    const MoveType  mt    = m.typeOf();
-    const PieceType pt    = mt == PROMOTION ? PAWN : board.getPiece(to);
-    const PieceType endPT = mt == PROMOTION ? m.promo() : pt;
+void AccumulatorPair::update(const Board& board, const Move m, const PieceType to_pt) {
+    const Color stm        = ~board.stm;
+    const Square from      = m.from();
+    const Square to        = m.to();
+    const MoveType mt      = m.type();
+    const PieceType pt     = mt == PROMOTION ? PAWN : board.read_sq(to);
+    const PieceType end_pt = mt == PROMOTION ? m.promo() : pt;
 
     if (mt == EN_PASSANT)
-        addSubSub(stm, to, PAWN, from, PAWN, to + (stm == WHITE ? SOUTH : NORTH), PAWN);
+        add_sub_sub(stm, to, PAWN, from, PAWN, to + (stm == WHITE ? SOUTH : NORTH), PAWN);
     else if (mt == CASTLE) {
-        const bool isKingside = to > from;
-        addAddSubSub(stm, KING_CASTLE_END_SQ[castleIndex(stm, isKingside)], KING, ROOK_CASTLE_END_SQ[castleIndex(stm, isKingside)], ROOK, from, KING, to, ROOK);
+        const bool kingside  = to.sq > from.sq;
+        const Rank back_rank = stm == WHITE ? RANK_1 : RANK_8;
+        const Square king_end_sq(back_rank, kingside ? FILE_G : FILE_C);
+        const Square rook_end_sq(back_rank, kingside ? FILE_F : FILE_D);
+        add_add_sub_sub(stm, king_end_sq, KING, rook_end_sq, ROOK, from, KING, to, ROOK);
     }
-    else if (toPT != NO_PIECE_TYPE)
-        addSubSub(stm, to, endPT, from, pt, to, toPT);
+    else if (to_pt != NO_PIECE_TYPE)
+        add_sub_sub(stm, to, end_pt, from, pt, to, to_pt);
     else
-        addSub(stm, to, endPT, from, pt);
+        add_sub(stm, to, end_pt, from, pt);
 }
 
 // All friendly, for quiets
-void AccumulatorPair::addSub(Color stm, Square add, PieceType addPT, Square sub, PieceType subPT) {
-    int addW = NNUE::feature(WHITE, stm, addPT, add);
-    int addB = NNUE::feature(BLACK, stm, addPT, add);
+void AccumulatorPair::add_sub(Color stm, Square add, PieceType add_pt, Square sub, PieceType sub_pt) {
+    int add_w = NNUE::feature(WHITE, stm, add_pt, add);
+    int add_b = NNUE::feature(BLACK, stm, add_pt, add);
 
-    int subW = NNUE::feature(WHITE, stm, subPT, sub);
-    int subB = NNUE::feature(BLACK, stm, subPT, sub);
+    int sub_w = NNUE::feature(WHITE, stm, sub_pt, sub);
+    int sub_b = NNUE::feature(BLACK, stm, sub_pt, sub);
 
     for (usize i = 0; i < HL_SIZE; i++) {
-        white[i] += nnue.weightsToHL[addW * HL_SIZE + i] - nnue.weightsToHL[subW * HL_SIZE + i];
-        black[i] += nnue.weightsToHL[addB * HL_SIZE + i] - nnue.weightsToHL[subB * HL_SIZE + i];
+        white[i] += nnue.to_hl_weights[add_w * HL_SIZE + i] - nnue.to_hl_weights[sub_w * HL_SIZE + i];
+        black[i] += nnue.to_hl_weights[add_b * HL_SIZE + i] - nnue.to_hl_weights[sub_b * HL_SIZE + i];
     }
 }
 
 // Captures
-void AccumulatorPair::addSubSub(Color stm, Square add, PieceType addPT, Square sub1, PieceType subPT1, Square sub2, PieceType subPT2) {
-    int addW = NNUE::feature(WHITE, stm, addPT, add);
-    int addB = NNUE::feature(BLACK, stm, addPT, add);
+void AccumulatorPair::add_sub_sub(Color stm, Square add, PieceType add_pt, Square sub1, PieceType sub_pt1, Square sub2, PieceType sub_pt2) {
+    int add_w = NNUE::feature(WHITE, stm, add_pt, add);
+    int add_b = NNUE::feature(BLACK, stm, add_pt, add);
 
-    int subW1 = NNUE::feature(WHITE, stm, subPT1, sub1);
-    int subB1 = NNUE::feature(BLACK, stm, subPT1, sub1);
+    int sub_w1 = NNUE::feature(WHITE, stm, sub_pt1, sub1);
+    int sub_b1 = NNUE::feature(BLACK, stm, sub_pt1, sub1);
 
-    int subW2 = NNUE::feature(WHITE, ~stm, subPT2, sub2);
-    int subB2 = NNUE::feature(BLACK, ~stm, subPT2, sub2);
+    int sub_w2 = NNUE::feature(WHITE, ~stm, sub_pt2, sub2);
+    int sub_b2 = NNUE::feature(BLACK, ~stm, sub_pt2, sub2);
 
     for (usize i = 0; i < HL_SIZE; i++) {
-        white[i] += nnue.weightsToHL[addW * HL_SIZE + i] - nnue.weightsToHL[subW1 * HL_SIZE + i] - nnue.weightsToHL[subW2 * HL_SIZE + i];
-        black[i] += nnue.weightsToHL[addB * HL_SIZE + i] - nnue.weightsToHL[subB1 * HL_SIZE + i] - nnue.weightsToHL[subB2 * HL_SIZE + i];
+        white[i] += nnue.to_hl_weights[add_w * HL_SIZE + i] - nnue.to_hl_weights[sub_w1 * HL_SIZE + i] - nnue.to_hl_weights[sub_w2 * HL_SIZE + i];
+        black[i] += nnue.to_hl_weights[add_b * HL_SIZE + i] - nnue.to_hl_weights[sub_b1 * HL_SIZE + i] - nnue.to_hl_weights[sub_b2 * HL_SIZE + i];
     }
 }
 
 // Castling
-void AccumulatorPair::addAddSubSub(Color stm, Square add1, PieceType addPT1, Square add2, PieceType addPT2, Square sub1, PieceType subPT1, Square sub2, PieceType subPT2) {
-    int addW1 = NNUE::feature(WHITE, stm, addPT1, add1);
-    int addB1 = NNUE::feature(BLACK, stm, addPT1, add1);
+void AccumulatorPair::add_add_sub_sub(Color stm, Square add1, PieceType add_pt1, Square add2, PieceType add_pt2, Square sub1, PieceType sub_pt1, Square sub2, PieceType sub_pt2) {
+    int add_w1 = NNUE::feature(WHITE, stm, add_pt1, add1);
+    int add_b1 = NNUE::feature(BLACK, stm, add_pt1, add1);
 
-    int addW2 = NNUE::feature(WHITE, stm, addPT2, add2);
-    int addB2 = NNUE::feature(BLACK, stm, addPT2, add2);
+    int add_w2 = NNUE::feature(WHITE, stm, add_pt2, add2);
+    int add_b2 = NNUE::feature(BLACK, stm, add_pt2, add2);
 
-    int subW1 = NNUE::feature(WHITE, stm, subPT1, sub1);
-    int subB1 = NNUE::feature(BLACK, stm, subPT1, sub1);
+    int sub_w1 = NNUE::feature(WHITE, stm, sub_pt1, sub1);
+    int sub_b1 = NNUE::feature(BLACK, stm, sub_pt1, sub1);
 
-    int subW2 = NNUE::feature(WHITE, stm, subPT2, sub2);
-    int subB2 = NNUE::feature(BLACK, stm, subPT2, sub2);
+    int sub_w2 = NNUE::feature(WHITE, stm, sub_pt2, sub2);
+    int sub_b2 = NNUE::feature(BLACK, stm, sub_pt2, sub2);
 
     for (usize i = 0; i < HL_SIZE; i++) {
-        white[i] += nnue.weightsToHL[addW1 * HL_SIZE + i] + nnue.weightsToHL[addW2 * HL_SIZE + i] - nnue.weightsToHL[subW1 * HL_SIZE + i] - nnue.weightsToHL[subW2 * HL_SIZE + i];
-        black[i] += nnue.weightsToHL[addB1 * HL_SIZE + i] + nnue.weightsToHL[addB2 * HL_SIZE + i] - nnue.weightsToHL[subB1 * HL_SIZE + i] - nnue.weightsToHL[subB2 * HL_SIZE + i];
+        white[i] += nnue.to_hl_weights[add_w1 * HL_SIZE + i] + nnue.to_hl_weights[add_w2 * HL_SIZE + i] - nnue.to_hl_weights[sub_w1 * HL_SIZE + i] - nnue.to_hl_weights[sub_w2 * HL_SIZE + i];
+        black[i] += nnue.to_hl_weights[add_b1 * HL_SIZE + i] + nnue.to_hl_weights[add_b2 * HL_SIZE + i] - nnue.to_hl_weights[sub_b1 * HL_SIZE + i] - nnue.to_hl_weights[sub_b2 * HL_SIZE + i];
     }
 }
