@@ -1,10 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
 
 #include "types.h"
+#include "config.h"
 
 #include "../external/singularity/src/board.h"
 
@@ -32,8 +34,8 @@ inline std::vector<IndividualOption*> tunables;
 inline IndividualOption::IndividualOption(std::string name, i32 value, i32 min, i32 max, i32 step) {
     this->name  = name;
     this->value = value;
-    this->min   = min;
-    this->max   = max;
+    this->min   = std::max<i32>(0, min);
+    this->max   = std::max<i32>(5, max);
     this->step  = step;
 
     tunables.push_back(this);
@@ -58,20 +60,20 @@ static void print_tune_ob() {
         std::cout << tunable->name << ", int, " << tunable->value << ", " << tunable->min << ", " << tunable->max << ", " << tunable->step << ", 0.002" << std::endl;
 }
 
-    #define tunable(name, value, min, max) \
+    #define tunable(name, value) \
         inline IndividualOption name { \
-            #name, value, min, max, (max - min) / 20 \
+            #name, value, value / 2, value * 2, (2 * value - value / 2) / 20 \
         }
 #else
-    #define tunable(name, value, min, max) constexpr i32 name = value
+    #define tunable(name, value) constexpr i32 name = value
 #endif
 
 // Piece values
 static i32 PAWN_VALUE = 100;
-tunable(KNIGHT_VALUE, 316, 150, 600);
-tunable(BISHOP_VALUE, 328, 150, 600);
-tunable(ROOK_VALUE, 493, 250, 1000);
-tunable(QUEEN_VALUE, 982, 500, 2000);
+tunable(KNIGHT_VALUE, 316);
+tunable(BISHOP_VALUE, 328);
+tunable(ROOK_VALUE, 493);
+tunable(QUEEN_VALUE, 982);
 
 inline i32 piece_value(chess::PieceType pt) {
     switch (pt) {
@@ -91,57 +93,57 @@ inline i32 piece_value(chess::PieceType pt) {
 }
 
 // Histories
-tunable(DEFAULT_HISTORY_VALUE, 5, -200, 200);
+tunable(DEFAULT_HISTORY_VALUE, 5);
 constexpr i32 MAX_HISTORY = 16384;
 
 // Aspr windows
 constexpr i32 MIN_ASP_WINDOW_DEPTH = 5;
-tunable(INITIAL_ASP_WINDOW, 30, 10, 40);
-tunable(ASP_WIDENING_FACTOR, 2591, 1536, 4096);  // Quantized by 1024
+tunable(INITIAL_ASP_WINDOW, 30);
+tunable(ASP_WIDENING_FACTOR, 2591);  // Quantized by 1024
 
 // Move ordering
-tunable(MO_VICTIM_WEIGHT, 97, 10, 200);
-tunable(MO_CAPTURE_SEE_THRESHOLD, -56, -200, 0);
-tunable(MO_CAPTHIST_WEIGHT, 891, 128, 4096);
-tunable(MO_HIST_WEIGHT, 996, 128, 4096);
-tunable(MO_CONTHIST_1PLY_WEIGHT, 1075, 128, 4096);
-tunable(MO_CONTHIST_2PLY_WEIGHT, 1067, 128, 4096);
+tunable(MO_VICTIM_WEIGHT, 97);
+tunable(MO_CAPTURE_SEE_THRESHOLD, 56);
+tunable(MO_CAPTHIST_WEIGHT, 891);
+tunable(MO_HIST_WEIGHT, 996);
+tunable(MO_CONTHIST_1PLY_WEIGHT, 1075);
+tunable(MO_CONTHIST_2PLY_WEIGHT, 1067);
 
 // Main search heuristics
-tunable(RFP_DEPTH_SCALAR, 66, 35, 120);
+tunable(RFP_DEPTH_SCALAR, 66);
 
 constexpr i32 RAZORING_DEPTH = 4;
-tunable(RAZORING_DEPTH_SCALAR, 550, 300, 700);
+tunable(RAZORING_DEPTH_SCALAR, 550);
 
 constexpr int NMP_REDUCTION     = 3;
 constexpr int NMP_DEPTH_DIVISOR = 3;
-tunable(NMP_EVAL_DIVISOR, 159, 120, 200);
+tunable(NMP_EVAL_DIVISOR, 159);
 
-tunable(FUTILITY_PRUNING_MARGIN, 100, 75, 130);
-tunable(FUTILITY_PRUNING_SCALAR, 78, 50, 120);
+tunable(FUTILITY_PRUNING_MARGIN, 100);
+tunable(FUTILITY_PRUNING_SCALAR, 78);
 
 constexpr int SE_MIN_DEPTH = 8;
-tunable(SE_DOUBLE_MARGIN, 30, 20, 40);
+tunable(SE_DOUBLE_MARGIN, 30);
 
-tunable(LMR_QUIET_CONST, 1456, 512, 2048);     // Quantized by 1024
-tunable(LMR_NOISY_CONST, 202, 0, 512);         // Quantized by 1024
-tunable(LMR_QUIET_DIVISOR, 2835, 1024, 4096);  // Quantized by 1024
-tunable(LMR_NOISY_DIVISOR, 3319, 2048, 4096);  // Quantized by 1024
-tunable(LMR_NONPV, 1046, 128, 2048);
-tunable(LMR_TT_NOISY, 1024, 128, 2048);
+tunable(LMR_QUIET_CONST, 1456);  // Quantized by 1024
+tunable(LMR_NOISY_CONST, 202);  // Quantized by 1024
+tunable(LMR_QUIET_DIVISOR, 2835);  // Quantized by 1024
+tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
+tunable(LMR_NONPV, 1046);
+tunable(LMR_TT_NOISY, 1024);
 
 constexpr int MIN_HIST_PRUNING_DEPTH = 5;
-tunable(HIST_PRUNING_MARGIN, -499, -600, -200);
-tunable(HIST_PRUNING_SCALAR, -2582, -3500, -1750);
+tunable(HIST_PRUNING_MARGIN, 499);
+tunable(HIST_PRUNING_SCALAR, 2582);
 
-tunable(HIST_BONUS_A, 21, 0, 40);
-tunable(HIST_BONUS_B, 1, 0, 40);
+tunable(HIST_BONUS_A, 21);
+tunable(HIST_BONUS_B, 1);
 
-tunable(SEE_PRUNING_DEPTH_SCALAR, -77, -150, -40);
+tunable(SEE_PRUNING_DEPTH_SCALAR, 77);
 
 // Qsearch heuristics
-tunable(QS_FUTILITY_MARGIN, 104, 30, 150);
+tunable(QS_FUTILITY_MARGIN, 104);
 
 // Time management
-tunable(DEFAULT_MOVES_TO_GO, 19018, 15360, 40960);  // Quantized by 1024
-tunable(INC_DIVISOR, 2156, 512, 5120);              // Quantized by 1024
+tunable(DEFAULT_MOVES_TO_GO, 19018);  // Quantized by 1024
+tunable(INC_DIVISOR, 2156);  // Quantized by 1024

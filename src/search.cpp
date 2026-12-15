@@ -330,14 +330,14 @@ namespace search {
                 }
 
                 // History pruning
-                if (depth <= MIN_HIST_PRUNING_DEPTH && ss->history_score < HIST_PRUNING_MARGIN + HIST_PRUNING_SCALAR * depth) {
+                if (depth <= MIN_HIST_PRUNING_DEPTH && ss->history_score < -HIST_PRUNING_MARGIN - HIST_PRUNING_SCALAR * depth) {
                     if (is_quiet(m))
                         skip_quiets = true;
                     continue;
                 }
 
                 // SEE pruning
-                if (!see(board, m, SEE_PRUNING_DEPTH_SCALAR * depth))
+                if (!see(board, m, -SEE_PRUNING_DEPTH_SCALAR * depth))
                     continue;
             }
 
