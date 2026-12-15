@@ -22,7 +22,7 @@ int evaluate(chess::Board& board, search::ThreadInfo& this_thread, search::Searc
         return (victim * MO_VICTIM_WEIGHT) - attacker;
     };
     if (board.is_capture(m))
-        return evaluate_mvvlva() + 600'000 - 800'000 * !see(board, m, MO_CAPTURE_SEE_THRESHOLD) + this_thread.get_capthist(board, m) * (static_cast<double>(MO_CAPTHIST_WEIGHT) / 1024);
+        return evaluate_mvvlva() + 600'000 - 800'000 * !see(board, m, -MO_CAPTURE_SEE_THRESHOLD) + this_thread.get_capthist(board, m) * (static_cast<double>(MO_CAPTHIST_WEIGHT) / 1024);
 
     int res = this_thread.get_hist(board.stm, m) * (static_cast<double>(MO_HIST_WEIGHT) / 1024);
     if (ss != nullptr && (ss - 1)->conthist != nullptr)
