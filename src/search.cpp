@@ -422,6 +422,7 @@ namespace search {
                     for (const Move noisy_move : seen_noisies) {
                         if (noisy_move == m)
                             continue;
+                        this_thread.update_capthist(board, m, -bonus);
                         this_thread.update_hist(board.stm, noisy_move, -bonus);
                         this_thread.update_conthist(ss, board, noisy_move, -bonus);
                     }
