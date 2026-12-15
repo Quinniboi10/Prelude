@@ -1,20 +1,26 @@
 ﻿#include <algorithm>
+#include <chrono>
+#include <ios>
+#include <iostream>
+#include <sstream>
+#include <vector>
 #include <bitset>
 #include <atomic>
 #include <thread>
 #include <string>
 
 #include "tb.h"
-#include "move.h"
+#include "util.h"
 #include "nnue.h"
 #include "types.h"
-#include "board.h"
 #include "search.h"
 #include "ttable.h"
-#include "movegen.h"
-#include "datagen.h"
 #include "tunable.h"
 #include "searcher.h"
+
+using namespace chess;
+using std::cout;
+using std::endl;
 
 #ifdef _MSC_VER
     #define MSVC
@@ -23,6 +29,11 @@
 #endif
 
 #include "../external/incbin.h"
+#include "../external/singularity/src/move.h"
+#include "../external/singularity/src/board.h"
+#include "../external/singularity/src/utils.h"
+#include "../external/singularity/src/config.h"
+#include "../external/singularity/src/movegen.h"
 
 #ifdef MSVC
     #pragma pop_macro("_MSC_VER")
@@ -34,45 +45,41 @@ INCBIN(EVAL, EVALFILE);
 #endif
 
 NNUE nnue;
-bool chess960         = false;
-bool tbEnabled        = false;
-i32  syzygyDepth      = 1;
-i32  syzygyProbeLimit = 32;
-bool nodesAreSoftNodes = false;
+bool tb_enabled           = false;
+i32 syzygy_depth          = 1;
+i32 syzygy_probe_limit    = 32;
+bool nodes_are_soft_nodes = false;
 
 // ****** MAIN ENTRY POINT, HANDLES UCI ******
 int main(int argc, char* argv[]) {
-    auto loadDefaultNet = [&]([[maybe_unused]] bool warnMSVC = false) {
+    auto load_default_net = [&]([[maybe_unused]] bool warn_msvc = false) {
 #if defined(_MSC_VER) && !defined(__clang__)
-        nnue.loadNetwork(EVALFILE);
-        if (warnMSVC)
-            cerr << "WARNING: This file was compiled with MSVC, this means that an nnue was NOT embedded into the exe." << endl;
+        nnue.load_network(EVALFILE);
+        if (warn_msvc)
+            std::cerr << "WARNING: This file was compiled with MSVC, this means that an nnue was NOT embedded into the exe." << endl;
 #else
         nnue = *reinterpret_cast<const NNUE*>(gEVALData);
 #endif
     };
 
-    loadDefaultNet(true);
+    load_default_net(true);
 
-    Board board;
+    Board board{};
 
-    string              command;
-    std::vector<string> tokens;
+    std::string command;
+    std::vector<std::string> tokens;
 
-    Movegen::initializeAllDatabases();
-    Board::fillZobristTable();
-    Search::fillLmrTable();
-
-    board.reset();
+    movegen::initialize_movegen_databases();
+    search::fill_lmr_table();
 
     Searcher searcher;
-    
-    TBManager tbManager;
 
-    const auto exists            = [&](const string& str, const string& sub) { return str.find(" " + sub + " ") != string::npos; };
-    const auto getValueFollowing = [&](const string& str, const string& value, const auto& defaultValue) {
+    TBManager tb_manager;
+
+    const auto exists              = [&](const std::string& str, const std::string& sub) { return str.find(" " + sub + " ") != std::string::npos; };
+    const auto get_value_following = [&](const std::string& str, const std::string& value, const auto& default_value) {
         std::istringstream ss(str);
-        string token;
+        std::string token;
         while (ss >> token) {
             if (token == value) {
                 ss >> token;
@@ -80,35 +87,21 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        std::ostringstream defaultSS;
-        defaultSS << defaultValue;
-        return defaultSS.str();
+        std::ostringstream default_ss;
+        default_ss << default_value;
+        return default_ss.str();
     };
 
 
     // *********** ./Prelude <ARGS> ************
     if (argc > 1) {
-        string arg1 = argv[1];
+        std::string arg1 = argv[1];
         if (arg1 == "bench")
-            Search::bench();
-        else if (arg1 == "datagen") {
-            usize threads = 1;
-            if (argc >= 2)
-                threads = std::stoi(argv[2]);
-            Datagen::run(threads);
-        }
-        else if (arg1 == "tune-config") {  
-            #ifdef TUNE
-            printTuneOB();
-            #endif
-        }
-        else if (arg1.substr(0, 7) == "genfens") {
-            u64 numFens = std::stoull(getValueFollowing(arg1, "genfens", 1));
-            u64 seed = std::stoull(getValueFollowing(arg1, "seed", std::time(nullptr)));
-
-            cout << "info string Generating " << numFens << " starting positions" << endl;
-
-            Datagen::genFens(numFens, seed);
+            search::bench();
+        else if (arg1 == "tune-config") {
+#ifdef TUNE
+            print_tune_ob();
+#endif
         }
         return 0;
     }
@@ -118,7 +111,7 @@ int main(int argc, char* argv[]) {
     cout << "Prelude ready and awaiting commands" << endl;
     while (true) {
         std::getline(std::cin, command);
-        Stopwatch<std::chrono::milliseconds> commandTime;
+        Stopwatch<std::chrono::milliseconds> command_time;
         if (command == "")
             continue;
         tokens = split(command, ' ');
@@ -139,9 +132,9 @@ int main(int argc, char* argv[]) {
             cout << "option name SyzygyProbeLimit type spin default 32 min 3 max 32 " << endl;
             cout << "option name UCI_Chess960 type check default false" << endl;
             cout << "option name Softnodes type check default false" << endl;
-            #ifdef TUNE
-            printTuneUCI();
-            #endif
+#ifdef TUNE
+            print_tune_uci();
+#endif
             cout << "uciok" << endl;
         }
         else if (command == "ucinewgame")
@@ -149,82 +142,82 @@ int main(int argc, char* argv[]) {
         else if (command == "isready")
             cout << "readyok" << endl;
         else if (tokens[0] == "position") {
-            if (tokens[1] == "startpos") {
-                board.reset();
-                if (tokens.size() > 2 && tokens[2] == "moves")
-                    for (usize i = 3; i < tokens.size(); i++)
-                        board.move(tokens[i]);
-            }
+            if (tokens[1] == "fen")
+                board = Board(command.substr(13));
+            else if (tokens[1] == "startpos")
+                board = Board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
             else if (tokens[1] == "kiwipete")
-                board.loadFromFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
-            else if (tokens[1] == "fen") {
-                board.loadFromFEN(command.substr(13));
-                if (tokens.size() > 8 && tokens[8] == "moves")
-                    for (usize i = 9; i < tokens.size(); i++)
-                        board.move(tokens[i]);
+                board = Board("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+
+            searcher.main_data->presearch_hash_history.clear();
+
+            const int moves_idx = find(tokens, "moves");
+            if (moves_idx != -1) {
+                for (int i = moves_idx + 1; i < tokens.size(); i++)
+                    board = searcher.main_data->make_presearch_move(board, Move(board, tokens[i]));
             }
         }
         else if (tokens[0] == "go") {
             searcher.stop();
-            searcher.TT.updateAge();
+            searcher.tt.update_age();
 
-            usize depth = std::stoi(getValueFollowing(command, "depth", MAX_PLY));
+            usize depth = std::stoi(get_value_following(command, "depth", MAX_PLY));
 
-            usize maxNodes  = std::stoi(getValueFollowing(command, "nodes", 0));
-            usize softNodes = std::stoi(getValueFollowing(command, "softnodes", 0));
+            usize max_nodes  = std::stoi(get_value_following(command, "nodes", 0));
+            usize soft_nodes = std::stoi(get_value_following(command, "softnodes", 0));
 
-            usize mtime = std::stoi(getValueFollowing(command, "movetime", 0));
-            usize wtime = std::stoi(getValueFollowing(command, "wtime", 0));
-            usize btime = std::stoi(getValueFollowing(command, "btime", 0));
+            usize mtime = std::stoi(get_value_following(command, "movetime", 0));
+            usize wtime = std::stoi(get_value_following(command, "wtime", 0));
+            usize btime = std::stoi(get_value_following(command, "btime", 0));
 
-            usize winc = std::stoi(getValueFollowing(command, "winc", 0));
-            usize binc = std::stoi(getValueFollowing(command, "binc", 0));
+            usize winc = std::stoi(get_value_following(command, "winc", 0));
+            usize binc = std::stoi(get_value_following(command, "binc", 0));
 
-            usize mate = std::stoi(getValueFollowing(command, "mate", 0));
+            usize mate = std::stoi(get_value_following(command, "mate", 0));
 
-            if (nodesAreSoftNodes && maxNodes) {
-                softNodes = maxNodes;
-                maxNodes = 0;
+            if (nodes_are_soft_nodes && max_nodes) {
+                soft_nodes = max_nodes;
+                max_nodes  = 0;
             }
 
-            searcher.start(board, Search::SearchParams(commandTime, depth, maxNodes, softNodes, mtime, wtime, btime, winc, binc, mate));
+            searcher.start(board, search::SearchParams(command_time, depth, max_nodes, soft_nodes, mtime, wtime, btime, winc, binc, mate));
         }
         else if (tokens[0] == "setoption") {
             if (tokens[2] == "Threads")
-                searcher.makeThreads(std::stoi(tokens[findIndexOf(tokens, "value") + 1]));
+                searcher.make_threads(std::stoi(tokens[find(tokens, "value") + 1]));
             else if (tokens[2] == "Hash") {
-                searcher.resizeTT(std::stoi(tokens[findIndexOf(tokens, "value") + 1]));
+                searcher.resize_tt(std::stoi(tokens[find(tokens, "value") + 1]));
             }
             else if (tokens[2] == "Move" && tokens[3] == "Overhead")
-                MOVE_OVERHEAD = std::stoi(tokens[findIndexOf(tokens, "value") + 1]);
+                move_overhead = std::stoi(tokens[find(tokens, "value") + 1]);
             else if (tokens[2] == "EvalFile") {
-                string value = tokens[findIndexOf(tokens, "value") + 1];
+                std::string value = tokens[find(tokens, "value") + 1];
                 if (value == "internal")
-                    loadDefaultNet();
+                    load_default_net();
                 else
-                    nnue.loadNetwork(value);
+                    nnue.load_network(value);
             }
             else if (tokens[2] == "SyzygyPath")
-                tb::setPath(mergeFromIndex(tokens, findIndexOf(tokens, "value") + 1));
+                tb::set_path(merge_from_index(tokens, find(tokens, "value") + 1));
             else if (tokens[2] == "SyzygyProbeDepth")
-                syzygyDepth = std::stoi(tokens[findIndexOf(tokens, "value") + 1]);
+                syzygy_depth = std::stoi(tokens[find(tokens, "value") + 1]);
             else if (tokens[2] == "SyzygyProbeLimit") {
-                syzygyProbeLimit = std::stoi(tokens[findIndexOf(tokens, "value") + 1]);
-                tb::PIECES       = std::min(tb::PIECES, syzygyProbeLimit);
+                syzygy_probe_limit = std::stoi(tokens[find(tokens, "value") + 1]);
+                tb::pieces         = std::min(tb::pieces, syzygy_probe_limit);
             }
             else if (tokens[2] == "UCI_Chess960")
-                chess960 = tokens[findIndexOf(tokens, "value") + 1] == "true";
+                singularity_config.uci_chess960 = tokens[find(tokens, "value") + 1] == "true";
             else if (tokens[2] == "Softnodes")
-                nodesAreSoftNodes = tokens[findIndexOf(tokens, "value") + 1] == "true";
-            #ifdef TUNE
+                nodes_are_soft_nodes = tokens[find(tokens, "value") + 1] == "true";
+#ifdef TUNE
             else
-                setTunable(tokens[2], std::stoi(tokens[findIndexOf(tokens, "value") + 1]));
-            #endif
+                set_tunable(tokens[2], std::stoi(tokens[find(tokens, "value") + 1]));
+#endif
         }
         else if (command == "stop")
             searcher.stop();
         else if (command == "wait")
-            searcher.waitUntilFinished();
+            searcher.wait_until_finished();
         else if (command == "quit") {
             searcher.stop();
             return 0;
@@ -235,91 +228,51 @@ int main(int argc, char* argv[]) {
 
 
         else if (command == "d")
-            board.display();
-        else if (tokens[0] == "perft") {
-            if (tokens.size() < 2) {
-                cout << "Usage: perft <depth>" << endl;
-                continue;
-            }
-            Movegen::perft(board, std::stoi(tokens[1]), false);
-        }
-        else if (tokens[0] == "bulk") {
-            if (tokens.size() < 2) {
-                cout << "Usage: bulk <depth>" << endl;
-                continue;
-            }
-            Movegen::perft(board, std::stoi(tokens[1]), true);
-        }
-        else if (tokens[0] == "perftsuite")
-            Movegen::perftSuite(tokens[1]);
+            cout << board << endl;
+        else if (tokens[0] == "perft")
+            movegen::perft(board, command, false);
+        else if (tokens[0] == "bulk")
+            movegen::perft(board, command, true);
         else if (tokens[0] == "move") {
-            board.move(Move(tokens[1], board));
+            board = searcher.main_data->make_presearch_move(board, Move(board, tokens[1]));
         }
         else if (command == "bench")
-            Search::bench();
-        else if (tokens[0] == "datagen")
-            Datagen::run(tokens.size() > 1 ? std::stoi(tokens[1]) : 1);
+            search::bench();
         else if (command == "debug.eval") {
-            searcher.mainData->refresh(board);
-            cout << "Raw eval: " << nnue.forwardPass(&board, searcher.mainData->accumulatorStack.top()) << endl;
-            nnue.showBuckets(&board, searcher.mainData->accumulatorStack.top());
+            searcher.main_data->refresh(board);
+            cout << "Raw eval: " << nnue.forward_pass(&board, searcher.main_data->accumulator_stack.top()) << endl;
+            nnue.show_buckets(&board, searcher.main_data->accumulator_stack.top());
         }
         else if (command == "debug.moves") {
-            MoveList moves = Movegen::generateMoves<ALL_MOVES>(board);
-            for (Move m : moves) {
-                cout << m;
-                if (board.isLegal(m))
-                    cout << " <- legal" << endl;
-                else
-                    cout << " <- illegal" << endl;
-            }
+            MoveList moves = movegen::generate_moves(board, chess::movegen::ALL_MOVES);
+            for (Move m : moves)
+                cout << m.str() << endl;
         }
         else if (command == "debug.gamestate") {
-            Square whiteKing = Square(ctzll(board.pieces(WHITE, KING)));
-            Square blackKing = Square(ctzll(board.pieces(BLACK, KING)));
-            cout << "Is in check (white): " << board.isUnderAttack(WHITE, whiteKing) << endl;
-            cout << "Is in check (black): " << board.isUnderAttack(BLACK, blackKing) << endl;
-            cout << "En passant square: " << (board.epSquare != NO_SQUARE ? squareToAlgebraic(board.epSquare) : "-") << endl;
-            cout << "Half move clock: " << board.halfMoveClock << endl;
+            cout << "Is in check: " << board.in_check() << endl;
+            cout << "En passant square: " << (board.ep_square != NO_SQUARE ? board.ep_square.str() : "-") << endl;
+            cout << "Half move clock: " << board.halfmove_clock << endl;
             cout << "Castling rights: { ";
-            cout << squareToAlgebraic(board.castling[castleIndex(WHITE, true)]) << ", ";
-            cout << squareToAlgebraic(board.castling[castleIndex(WHITE, false)]) << ", ";
-            cout << squareToAlgebraic(board.castling[castleIndex(BLACK, true)]) << ", ";
-            cout << squareToAlgebraic(board.castling[castleIndex(BLACK, false)]);
+            cout << board.can_castle(WHITE, KINGSIDE) << ", ";
+            cout << board.can_castle(WHITE, QUEENSIDE) << ", ";
+            cout << board.can_castle(BLACK, KINGSIDE) << ", ";
+            cout << board.can_castle(BLACK, QUEENSIDE);
             cout << " }" << endl;
+            cout << "Is draw: " << (searcher.main_data->is_draw(board, 0) ? "true" : "false") << endl;
         }
-        else if (command == "debug.incheck")
-            cout << "Stm is " << (board.inCheck() ? "in check" : "NOT in check") << endl;
-        else if (tokens[0] == "debug.islegal")
-            cout << tokens[1] << " is " << (board.isLegal(Move(tokens[1], board)) ? "" : "not ") << "legal" << endl;
         else if (command == "debug.keyafter")
-            cout << "Expected hash: 0x" << std::hex << std::uppercase << board.roughKeyAfter(Move(tokens[1], board)) << std::dec << endl;
+            cout << "Expected hash: 0x" << std::hex << std::uppercase << board.approximate_hash_after(Move(board, tokens[1])) << std::dec << endl;
         else if (command == "debug.probetb") {
-            if (!tbEnabled)
+            if (!tb_enabled)
                 cout << "Tablebases are not enabled" << endl;
             else {
-                MoveList rootMoves;
-                cout << "TB probe root: " << static_cast<int>(tb::probeRoot(rootMoves, board)) << endl;
-                cout << "TB probe: " << static_cast<int>(tb::probePos(board)) << endl;
+                MoveList root_moves;
+                cout << "TB probe root: " << static_cast<int>(tb::probe_root(root_moves, board, false)) << endl;
+                cout << "TB probe: " << static_cast<int>(tb::probe_pos(board)) << endl;
             }
         }
-        else if (command == "debug.popcnt") {
-            cout << "White pawns: " << popcount(board.pieces(WHITE, PAWN)) << endl;
-            cout << "White knigts: " << popcount(board.pieces(WHITE, KNIGHT)) << endl;
-            cout << "White bishops: " << popcount(board.pieces(WHITE, BISHOP)) << endl;
-            cout << "White rooks: " << popcount(board.pieces(WHITE, ROOK)) << endl;
-            cout << "White queens: " << popcount(board.pieces(WHITE, QUEEN)) << endl;
-            cout << "White king: " << popcount(board.pieces(WHITE, KING)) << endl;
-            cout << endl;
-            cout << "Black pawns: " << popcount(board.pieces(BLACK, PAWN)) << endl;
-            cout << "Black knigts: " << popcount(board.pieces(BLACK, KNIGHT)) << endl;
-            cout << "Black bishops: " << popcount(board.pieces(BLACK, BISHOP)) << endl;
-            cout << "Black rooks: " << popcount(board.pieces(BLACK, ROOK)) << endl;
-            cout << "Black queens: " << popcount(board.pieces(BLACK, QUEEN)) << endl;
-            cout << "Black king: " << popcount(board.pieces(BLACK, KING)) << endl;
-        }
         else {
-            cerr << "Unknown command: " << command << endl;
+            std::cerr << "Unknown command: " << command << endl;
         }
     }
     return 0;
