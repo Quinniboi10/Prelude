@@ -12,7 +12,7 @@
 #include "types.h"
 #include "search.h"
 #include "tunable.h"
-#include "accumulator.h"
+#include "nnue.h"
 
 namespace search {
     struct ThreadInfo {
@@ -25,7 +25,7 @@ namespace search {
         // Capthist is indexed [stm][pt][captured pt][to]
         MultiArray<i32, 2, 6, 7, 64> capthist;
 
-        Stack<AccumulatorPair, MAX_PLY + 1> accumulator_stack;
+        AccumulatorStack accumulator_stack;
 
         std::unordered_set<u64> presearch_hash_history;  // Used for moves made before search starts
         std::array<u64, MAX_PLY + 1> hash_history;       // Used as a stack during search (like accumulators)
@@ -92,7 +92,8 @@ namespace search {
 
         bool is_draw(chess::Board& b, usize ply);
 
-        void refresh(chess::Board& b);
+        void refresh(const chess::Board& b);
+        i32 eval(const chess::Board& b);
 
         void reset();
     };
@@ -107,7 +108,7 @@ namespace search {
         ThreadStackManager(const ThreadStackManager& other) = delete;
 
         ~ThreadStackManager() {
-            this_thread.accumulator_stack.pop();
+            this_thread.accumulator_stack.Pop();
         }
     };
 }

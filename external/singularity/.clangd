@@ -1,6 +1,6 @@
 CompileFlags:
   Compiler: clang++
-  Add: [-std=c++23]
+  Add: [-std=c++23, -fconstexpr-steps=10485760]
 
 Diagnostics:
   ClangTidy:
