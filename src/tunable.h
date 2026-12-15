@@ -137,7 +137,8 @@ tunable(HIST_PRUNING_SCALAR, -2582, -3500, -1750);
 tunable(HIST_BONUS_A, 21, 0, 40);
 tunable(HIST_BONUS_B, 1, 0, 40);
 
-tunable(SEE_PRUNING_DEPTH_SCALAR, -77, -150, -40);
+tunable(SEE_NOISY_SCALAR, -77, -150, -40);
+tunable(SEE_QUIET_SCALAR, -25, -12, -50);
 
 // Qsearch heuristics
 tunable(QS_FUTILITY_MARGIN, 104, 30, 150);
