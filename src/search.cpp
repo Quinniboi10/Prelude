@@ -228,7 +228,8 @@ namespace search {
         if ((ss - 1)->reduction >= 3 && !opp_worsening)
             depth++;
 
-        if (!is_pv && ply > 0 && !board.in_check() && ss->excluded.is_null()) {
+        // Pre-moveloop pruning
+        if (!is_pv && ply > 0 && !board.in_check() && !is_loss(beta) && ss->excluded.is_null()) {
             // Reverse futility pruning
             int rfp_margin = RFP_DEPTH_SCALAR * (depth - improving);
             if (ss->static_eval - rfp_margin >= beta && depth < 7)
