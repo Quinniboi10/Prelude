@@ -111,13 +111,13 @@ bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
         return movegen::generate_moves(b, movegen::ALL_MOVES).size() != 0;
 
     // Insufficient material
-    if (b.pieces(PAWN).as_u64() == 0                                             // No pawns
-        && b.pieces(QUEEN).as_u64() == 0                                         // No queens
-        && b.pieces(ROOK).as_u64() == 0                                          // No rooks
-        && ((b.pieces(BISHOP).as_u64() & LIGHT_SQ_BB) == 0                       // No light sq bishops
-            || (b.pieces(BISHOP).as_u64() & DARK_SQ_BB) == 0)                    // OR no dark sq bishops
-        && ((b.pieces(BISHOP).as_u64() == 0 || b.pieces(KNIGHT).as_u64()) == 0)  // Not bishop + knight
-        && b.pieces(KNIGHT).popcount() < 2)                                      // Under 2 knights
+    if (b.pieces(PAWN).as_u64() == 0                                           // No pawns
+        && b.pieces(QUEEN).as_u64() == 0                                       // No queens
+        && b.pieces(ROOK).as_u64() == 0                                        // No rooks
+        && ((b.pieces(BISHOP).as_u64() & LIGHT_SQ_BB) == 0                     // No light sq bishops
+            || (b.pieces(BISHOP).as_u64() & DARK_SQ_BB) == 0)                  // OR no dark sq bishops
+        && (b.pieces(BISHOP).as_u64() == 0 || b.pieces(KNIGHT).as_u64() == 0)  // Not bishop + knight
+        && b.pieces(KNIGHT).popcount() < 2)                                    // Under 2 knights
         return true;
 
     // Threefold
