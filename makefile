@@ -21,7 +21,7 @@ endif
 
 # Compiler and flags
 CXX      := clang++
-CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++23 -DNDEBUG
+CXXFLAGS := -O3 -fno-finite-math-only -funroll-loops -flto -std=c++23 -fconstexpr-steps=10485760 -DNDEBUG
 
 ifeq ($(OS),Windows_NT)
   ARCH := $(PROCESSOR_ARCHITECTURE)
@@ -94,13 +94,13 @@ $(DEFAULT_NETWORK):
 .PHONY: debug
 debug:
 	$(MAKE) all \
-		CXXFLAGS="-march=native -std=c++23 -O3 -fsanitize=address,undefined -fno-finite-math-only -glldb -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra" \
+		CXXFLAGS="-march=native -std=c++23 -fconstexpr-steps=10485760 -O3 -fsanitize=address,undefined -fno-finite-math-only -glldb -fno-omit-frame-pointer -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -Wall -Wextra" \
 		LINKFLAGS="$(LINKFLAGS) -lstdc++exp"
 
 .PHONY: profile
 profile:
 	$(MAKE) all \
-		CXXFLAGS="-O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fno-omit-frame-pointer -DNDEBUG"
+		CXXFLAGS="-O3 -ggdb -fno-finite-math-only -funroll-loops -flto -std=c++23 -fconstexpr-steps=10485760 -fno-omit-frame-pointer -DNDEBUG"
 
 .PHONY: force
 force: clean

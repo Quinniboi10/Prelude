@@ -1,5 +1,6 @@
 #include "thread.h"
 
+#include "nnue.h"
 #include "search.h"
 #include "util.h"
 #include "tunable.h"
@@ -18,12 +19,14 @@ using namespace chess;
 using namespace search;
 
 ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag) :
+    accumulator_stack(*nnue),
     type(type),
     tt(tt),
     break_flag(break_flag) {
     deep_fill(history, DEFAULT_HISTORY_VALUE);
     deep_fill(conthist, DEFAULT_HISTORY_VALUE);
     deep_fill(capthist, DEFAULT_HISTORY_VALUE);
+
     break_flag.store(false, std::memory_order_relaxed);
 
     nodes          = 0;
@@ -83,11 +86,54 @@ Board ThreadInfo::make_presearch_move(const Board& board, Move m) {
 }
 
 std::pair<Board, ThreadStackManager> ThreadInfo::make_move(const Board& board, Move m, SearchStack* ss) {
+    MantaRay::PieceDelta delta;
+
+    const Square from = m.from();
+    const Square to   = m.to();
+
+    const MoveType mt = m.type();
+
+    // I get to re-build board::move! Yay!
+    constexpr auto as_piece = [](const PieceType pt) { return static_cast<MantaRay::Piece>(pt); };
+
+    const u8 mr_stm = board.stm == WHITE ? MantaRay::White : MantaRay::Black;
+
+    // Moving piece is ALWAYS removed
+    delta.Remove(as_piece(board.read_sq(from)), mr_stm, from.sq);
+
+    if (mt == STANDARD_MOVE) {
+        delta.Insert(as_piece(board.read_sq(from)), mr_stm, to.sq);
+
+        const PieceType to_pt = board.read_sq(to);
+        if (to_pt != NO_PIECE_TYPE)
+            delta.Remove(as_piece(to_pt), mr_stm ^ 1, to.sq);
+    }
+    else if (mt == PROMOTION) {
+        delta.Insert(as_piece(m.promo()), mr_stm, to.sq);
+
+        const PieceType to_pt = board.read_sq(to);
+        if (to_pt != NO_PIECE_TYPE)
+            delta.Remove(as_piece(to_pt), mr_stm ^ 1, to.sq);
+    }
+    else if (mt == EN_PASSANT) {
+        delta.Insert(as_piece(PAWN), mr_stm, to.sq);
+        delta.Remove(as_piece(PAWN), mr_stm ^ 1, (to + (board.stm == WHITE ? SOUTH : NORTH)).sq);
+    }
+    else if (mt == CASTLE) {
+        delta.Remove(as_piece(ROOK), mr_stm, to.sq);
+
+        const Rank rank      = board.stm == WHITE ? RANK_1 : RANK_8;
+        const File king_file = from.sq < to.sq ? FILE_G : FILE_C;
+        const File rook_file = from.sq < to.sq ? FILE_F : FILE_D;
+
+        delta.Insert(as_piece(KING), mr_stm, Square(rank, king_file).sq);
+        delta.Insert(as_piece(ROOK), mr_stm, Square(rank, rook_file).sq);
+    }
+
     Board new_board     = board.move(m);
     (ss + 1)->from_null = false;
 
-    accumulator_stack.push(accumulator_stack.top());
-    accumulator_stack.top_as_reference().update(new_board, m, board.read_sq(m.to()));
+    accumulator_stack.Push(delta);
 
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
@@ -100,7 +146,7 @@ std::pair<Board, ThreadStackManager> ThreadInfo::make_null_move(const Board& boa
     Board new_board     = board.null_move();
     (ss + 1)->from_null = true;
 
-    accumulator_stack.push(accumulator_stack.top());
+    accumulator_stack.Push(MantaRay::PieceDelta{});
 
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
@@ -126,12 +172,45 @@ bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
     return presearch_hit || search_hit;  // Neither include the current hash
 }
 
-void ThreadInfo::refresh(Board& b) {
-    accumulator_stack.clear();
+void ThreadInfo::refresh(const Board& b) {
+    struct Adapter {
+        const Board& board;
 
-    AccumulatorPair accumulators;
-    accumulators.reset_accumulators(b);
-    accumulator_stack.push(accumulators);
+        Adapter(const Board& b) :
+            board(b) {
+        }
+        u64 Pieces(u8 side, MantaRay::Piece piece) const {
+            const Color c      = side == MantaRay::White ? WHITE : BLACK;
+            const PieceType pt = static_cast<PieceType>(piece);
+            return this->board.pieces(c, pt).as_u64();
+        }
+        u64 Occupied() const {
+            return this->board.pieces().as_u64();
+        }
+        u8 King(u8 side) const {
+            const Color c = side == MantaRay::White ? WHITE : BLACK;
+            return this->board.pieces(c, KING).get_lsb().sq;
+        }
+        u8 At(u8 square) const {
+            const Square sq    = Square(square);
+            const Color c      = board.read_sq_color(sq);
+            const PieceType pt = board.read_sq(sq);
+
+            const u8 manta_c = c == WHITE ? MantaRay::White : MantaRay::Black;
+            if (pt == NO_PIECE_TYPE)
+                return 12;
+            return manta_c * 6 + pt;
+        }
+        u8 SideToMove() const {
+            return this->board.stm == WHITE ? MantaRay::White : MantaRay::Black;
+        }
+    };
+
+    accumulator_stack.Reset(Adapter(b));
+}
+
+i32 ThreadInfo::eval(const Board& b) {
+    return accumulator_stack.Evaluate(b.stm == WHITE ? MantaRay::White : MantaRay::Black);
 }
 
 void ThreadInfo::reset() {
