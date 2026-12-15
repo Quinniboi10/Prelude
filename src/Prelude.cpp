@@ -206,7 +206,7 @@ int main(int argc, char* argv[]) {
 
             if (nodes_are_soft_nodes && max_nodes) {
                 soft_nodes = max_nodes;
-                max_nodes  = 0;
+                max_nodes  = soft_nodes * 50;
             }
 
             searcher.start(board, search::SearchParams(command_time, depth, max_nodes, soft_nodes, mtime, wtime, btime, winc, binc, mate));
