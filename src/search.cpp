@@ -215,10 +215,6 @@ namespace search {
             }
         }
 
-        // Internal iterative reductions
-        if (ss->excluded.is_null() && (tt_entry->zobrist != board.hash || tt_entry->move.is_null()) && depth > 5)
-            depth--;
-
         ss->conthist    = nullptr;
         ss->static_eval = this_thread.eval(board);
 
@@ -227,6 +223,10 @@ namespace search {
 
         if ((ss - 1)->reduction >= 3 && !opp_worsening)
             depth++;
+
+        // Internal iterative reductions
+        if (ss->excluded.is_null() && (tt_entry->zobrist != board.hash || tt_entry->move.is_null()) && (depth + improving) > 5)
+            depth--;
 
         if (!is_pv && ply > 0 && !board.in_check() && ss->excluded.is_null()) {
             // Reverse futility pruning
