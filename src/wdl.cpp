@@ -1,4 +1,5 @@
 #include "wdl.h"
+#include "search.h"
 
 #include <cmath>
 #include <algorithm>
@@ -35,4 +36,27 @@ int scale_eval(int eval, const Board& board) {
     auto [a, b] = win_rate_params(board);
 
     return std::round(100 * eval / a);
+}
+
+std::tuple<i16, i16, i16> get_wdl(const chess::Board& board, const i16 score) {
+    i16 w;
+    i16 d;
+    i16 l;
+    if (search::is_win(score)) {
+        w = 1000;
+        d = 0;
+        l = 0;
+    }
+    else if (search::is_loss(score)) {
+        w = 0;
+        d = 0;
+        l = 1000;
+    }
+    else {
+        w = win_rate_model(score, board);
+        l = win_rate_model(-score, board);
+        d = 1000 - w - l;
+    }
+
+    return {w, d, l};
 }

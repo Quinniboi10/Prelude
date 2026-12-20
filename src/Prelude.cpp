@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 
+#include "config.h"
 #include "tb.h"
 #include "datagen.h"
 #include "nnue.h"
@@ -48,11 +49,6 @@ INCBIN(EVAL, EVALFILE);
 #ifndef EVALFILE
 const std::string EVALFILE = "PLACEHOLDER NNUE EVALFILE";
 #endif
-
-bool tb_enabled           = false;
-i32 syzygy_depth          = 1;
-i32 syzygy_probe_limit    = 32;
-bool nodes_are_soft_nodes = false;
 
 // ****** MAIN ENTRY POINT, HANDLES UCI ******
 int main(int argc, char* argv[]) {
@@ -146,6 +142,7 @@ int main(int argc, char* argv[]) {
         tokens = split(command, ' ');
 
         if (command == "uci") {
+            prelude_config.uci_enabled = true;
             cout << "id name Prelude"
 #ifdef GIT_HEAD_COMMIT_ID
                  << " (" << GIT_HEAD_COMMIT_ID << ")"
@@ -204,7 +201,7 @@ int main(int argc, char* argv[]) {
 
             usize mate = std::stoi(get_value_following(command, "mate", 0));
 
-            if (nodes_are_soft_nodes && max_nodes) {
+            if (prelude_config.nodes_are_soft_nodes && max_nodes) {
                 soft_nodes = max_nodes;
                 max_nodes  = soft_nodes * 50;
             }
@@ -218,7 +215,7 @@ int main(int argc, char* argv[]) {
                 searcher.resize_tt(std::stoi(tokens[find(tokens, "value") + 1]));
             }
             else if (tokens[2] == "Move" && tokens[3] == "Overhead")
-                move_overhead = std::stoi(tokens[find(tokens, "value") + 1]);
+                prelude_config.move_overhead = std::stoi(tokens[find(tokens, "value") + 1]);
             else if (tokens[2] == "EvalFile") {
                 std::string value = tokens[find(tokens, "value") + 1];
                 if (value == "internal")
@@ -229,15 +226,15 @@ int main(int argc, char* argv[]) {
             else if (tokens[2] == "SyzygyPath")
                 tb::set_path(merge_from_index(tokens, find(tokens, "value") + 1));
             else if (tokens[2] == "SyzygyProbeDepth")
-                syzygy_depth = std::stoi(tokens[find(tokens, "value") + 1]);
+                prelude_config.syzygy_depth = std::stoi(tokens[find(tokens, "value") + 1]);
             else if (tokens[2] == "SyzygyProbeLimit") {
-                syzygy_probe_limit = std::stoi(tokens[find(tokens, "value") + 1]);
-                tb::pieces         = std::min(tb::pieces, syzygy_probe_limit);
+                prelude_config.syzygy_probe_limit = std::stoi(tokens[find(tokens, "value") + 1]);
+                tb::pieces                        = std::min(tb::pieces, prelude_config.syzygy_probe_limit);
             }
             else if (tokens[2] == "UCI_Chess960")
                 singularity_config.uci_chess960 = tokens[find(tokens, "value") + 1] == "true";
             else if (tokens[2] == "Softnodes")
-                nodes_are_soft_nodes = tokens[find(tokens, "value") + 1] == "true";
+                prelude_config.nodes_are_soft_nodes = tokens[find(tokens, "value") + 1] == "true";
 #ifdef TUNE
             else
                 set_tunable(tokens[2], std::stoi(tokens[find(tokens, "value") + 1]));
@@ -291,7 +288,7 @@ int main(int argc, char* argv[]) {
         else if (command == "debug.keyafter")
             cout << "Expected hash: 0x" << std::hex << std::uppercase << board.approximate_hash_after(Move(board, tokens[1])) << std::dec << endl;
         else if (command == "debug.probetb") {
-            if (!tb_enabled)
+            if (!prelude_config.tb_enabled)
                 cout << "Tablebases are not enabled" << endl;
             else {
                 MoveList root_moves;

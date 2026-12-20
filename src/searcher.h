@@ -1,5 +1,6 @@
 #pragma once
 
+#include "status.h"
 #include "ttable.h"
 #include "search.h"
 #include "thread.h"
@@ -20,6 +21,8 @@ struct Searcher {
 
     std::vector<search::ThreadInfo> worker_data;
     std::vector<std::thread> workers;
+
+    PreludeStatus last_status;
 
     Searcher() {
         tt.clear();
@@ -46,5 +49,8 @@ struct Searcher {
             w.reset();
     }
 
-    std::string search_report(chess::Board& board, usize depth, i32 score, PVList& pv);
+    void update_status(const chess::Board& board, usize depth, i32 score, const PVList& pv);
+
+    std::string report_uci(const chess::Board& board) const;
+    std::string report_pretty(const chess::Board& board) const;
 };

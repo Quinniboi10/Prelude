@@ -28,7 +28,13 @@ struct PVList {
     auto begin() {
         return moves.begin();
     }
+    auto begin() const {
+        return moves.begin();
+    }
     auto end() {
+        return moves.begin() + length;
+    }
+    auto end() const {
         return moves.begin() + length;
     }
 

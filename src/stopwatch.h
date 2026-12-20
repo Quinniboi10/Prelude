@@ -28,7 +28,7 @@ class Stopwatch {
         start();
     }
 
-    u64 elapsed() {
+    u64 elapsed() const {
         u64 paused_time = this->paused_time;
         if (paused)
             paused_time += std::chrono::duration_cast<Precision>(std::chrono::high_resolution_clock::now() - pause_time).count();

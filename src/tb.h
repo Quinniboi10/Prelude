@@ -2,9 +2,10 @@
 
 #include <string>
 
+#include "config.h"
 #include "types.h"
+
 #include "../external/singularity/src/move.h"
-#include "globals.h"
 
 enum class TableProbe {
     FAILED,
@@ -28,7 +29,7 @@ namespace tb {
 
 struct TBManager {
     ~TBManager() {
-        if (tb_enabled)
+        if (prelude_config.tb_enabled)
             tb::free();
     }
 };

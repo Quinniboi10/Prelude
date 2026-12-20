@@ -102,7 +102,7 @@ bool TranspositionTable::should_replace(const Transposition& entry, const Transp
     return new_entry.flag == EXACT || new_entry.zobrist != entry.zobrist || new_entry.age != entry.age || new_entry.depth < entry.depth + 4;
 }
 
-usize TranspositionTable::hashfull() {
+usize TranspositionTable::hashfull() const {
     usize samples = std::min((u64) 1000, size);
     usize hits    = 0;
     for (usize sample = 0; sample < samples; sample++)

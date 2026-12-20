@@ -1,5 +1,4 @@
 #include "tb.h"
-#include "globals.h"
 
 #include "../external/Pyrrhic/tbprobe.h"
 
@@ -14,11 +13,11 @@ using std::endl;
 i32 tb::pieces;
 
 void tb::set_path(const std::string& path) {
-    tb_enabled = path != "<empty>";
+    prelude_config.tb_enabled = path != "<empty>";
     tb_init(path.data());
     cout << "info string found " << TB_NUM_WDL << " wdl entries" << endl;
     cout << "info string found " << TB_NUM_DTZ << " dtz entries" << endl;
-    pieces = std::min(TB_LARGEST, syzygy_probe_limit);
+    pieces = std::min(TB_LARGEST, prelude_config.syzygy_probe_limit);
 }
 
 void tb::free() {

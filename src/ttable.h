@@ -46,5 +46,5 @@ class TranspositionTable {
 
     bool should_replace(const Transposition& entry, const Transposition& new_entry) const;
 
-    usize hashfull();
+    usize hashfull() const;
 };

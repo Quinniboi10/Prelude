@@ -9,4 +9,13 @@
 constexpr usize MAX_PLY   = 255;
 constexpr i16 BENCH_DEPTH = 12;
 
-inline usize move_overhead = 20;
+struct PreludeConfig {
+    bool tb_enabled           = false;
+    i32 syzygy_depth          = 1;
+    i32 syzygy_probe_limit    = 32;
+    usize move_overhead       = 20;
+    bool nodes_are_soft_nodes = false;
+    bool uci_enabled          = false;
+};
+
+inline PreludeConfig prelude_config;

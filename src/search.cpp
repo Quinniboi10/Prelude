@@ -1,14 +1,15 @@
 #include "search.h"
 #include "tb.h"
 #include "config.h"
+#include "cursor.h"
 #include "thread.h"
-#include "globals.h"
-#include "../external/singularity/src/movegen.h"
-#include "../external/singularity/src/utils.h"
 #include "searcher.h"
 #include "constants.h"
 #include "movepicker.h"
 #include "util.h"
+
+#include "../external/singularity/src/movegen.h"
+#include "../external/singularity/src/utils.h"
 
 #include <algorithm>
 #include <array>
@@ -176,8 +177,8 @@ namespace search {
         // Probe Syzygy tables
         int syzygy_min_score = -MATE_SCORE;
         int syzygy_max_score = MATE_SCORE;
-        if (tb_enabled && ply > 0 && ss->excluded.is_null() && board.pieces().popcount() <= tb::pieces && depth >= syzygy_depth && board.halfmove_clock == 0 && !board.can_castle(board.stm)
-            && !board.can_castle(~board.stm)) {
+        if (prelude_config.tb_enabled && ply > 0 && ss->excluded.is_null() && board.pieces().popcount() <= tb::pieces && depth >= prelude_config.syzygy_depth && board.halfmove_clock == 0
+            && !board.can_castle(board.stm) && !board.can_castle(~board.stm)) {
             const TableProbe result = tb::probe_pos(board);
             if (result != TableProbe::FAILED) {
                 this_thread.tb_hits++;
@@ -437,7 +438,7 @@ namespace search {
             return 0;
         }
 
-        if (tb_enabled)
+        if (prelude_config.tb_enabled)
             best_score = std::clamp(best_score, syzygy_min_score, syzygy_max_score);
 
         if (ss->excluded.is_null()) {
@@ -477,7 +478,7 @@ namespace search {
                 (board.stm == WHITE ? sp.wtime : sp.btime) / (static_cast<double>(DEFAULT_MOVES_TO_GO) / 1024) + (board.stm == WHITE ? sp.winc : sp.binc) / (static_cast<double>(INC_DIVISOR) / 1024);
 
         if (search_time != 0)
-            search_time -= move_overhead;
+            search_time -= prelude_config.move_overhead;
 
         i64 soft_time = search_time * 0.6;
 
@@ -503,8 +504,15 @@ namespace search {
             return nodes;
         };
 
+        if (is_main && !prelude_config.uci_enabled) {
+            cursor::home();
+            cursor::clear_all();
+
+            cout << board << "\n" << endl;
+        }
+
         this_thread.root_moves = MoveList{};
-        if (tb_enabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::pieces) {
+        if (prelude_config.tb_enabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::pieces) {
             MoveList root_moves;
             const TableProbe result = tb::probe_root(root_moves, board, this_thread.presearch_hash_history.contains(board.hash));  // Doesn't include current hash
 
@@ -561,8 +569,13 @@ namespace search {
             if (search_cancelled())
                 break;
 
-            if (is_main)
-                cout << searcher->search_report(board, curr_depth, score, ss->pv) << endl;
+            if (is_main) {
+                searcher->update_status(board, curr_depth, score, ss->pv);
+                if (prelude_config.uci_enabled)
+                    cout << searcher->report_uci(board) << endl;
+                else
+                    cout << searcher->report_pretty(board) << endl;
+            }
 
             last_score = score;
             last_pv    = ss->pv;
