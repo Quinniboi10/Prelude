@@ -1,4 +1,4 @@
-DEFAULT_NETWORK = Prelude_09.nnue
+DEFAULT_NETWORK = Falcon_I_BLK2.nnue
 
 # Detect Operating System
 ifeq ($(OS),Windows_NT)
@@ -89,7 +89,7 @@ download:
 endif
 
 $(DEFAULT_NETWORK):
-	curl -L -o $@ $(NET_BASE_URL)/$@
+	curl --fail --location --remove-on-error --output "$@" "$(NET_BASE_URL)/$@"
 
 .PHONY: debug
 debug:
