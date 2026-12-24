@@ -1,4 +1,4 @@
-DEFAULT_NETWORK = Prelude_09.nnue
+DEFAULT_NETWORK = Falcon_I_BLK3.nnue
 
 # Detect Operating System
 ifeq ($(OS),Windows_NT)

@@ -8,3 +8,6 @@
 *.o
 *.d
 Prelude*
+
+# Networks
+*.nnue
