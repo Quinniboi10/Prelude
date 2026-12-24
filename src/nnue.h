@@ -36,7 +36,7 @@ constexpr auto NNUE() {
     constexpr auto QA = 255;
     constexpr auto QB = 64;
 
-    auto [stm, nstm] = Input<Chess768>();
+    auto [stm, nstm] = Input<KingBuckets<Mirrored({})>>();
 
     const auto l0 = Affine(768, HL_SIZE, Weights<i16>(QA, Clip(1.98)), Biases<i16>(QA, Clip(1.98)));
 

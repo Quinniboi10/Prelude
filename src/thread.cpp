@@ -172,11 +172,11 @@ bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
     return presearch_hit || search_hit;  // Neither include the current hash
 }
 
-void ThreadInfo::refresh(const Board& b) {
-    struct Adapter {
+namespace {
+    struct NnueBoard {
         const Board& board;
 
-        Adapter(const Board& b) :
+        explicit NnueBoard(const Board& b) :
             board(b) {
         }
         u64 Pieces(u8 side, MantaRay::Piece piece) const {
@@ -205,12 +205,14 @@ void ThreadInfo::refresh(const Board& b) {
             return this->board.stm == WHITE ? MantaRay::White : MantaRay::Black;
         }
     };
+}
 
-    accumulator_stack.Reset(Adapter(b));
+void ThreadInfo::refresh(const Board& b) {
+    accumulator_stack.Reset(NnueBoard(b));
 }
 
 i32 ThreadInfo::eval(const Board& b) {
-    return accumulator_stack.Evaluate(b.stm == WHITE ? MantaRay::White : MantaRay::Black);
+    return accumulator_stack.Evaluate(NnueBoard(b));
 }
 
 void ThreadInfo::reset() {
