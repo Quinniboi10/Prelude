@@ -1,4 +1,4 @@
-DEFAULT_NETWORK = Falcon_I_BLK4.nnue
+DEFAULT_NETWORK = Falcon_I_BLK5.nnue
 
 # Detect Operating System
 ifeq ($(OS),Windows_NT)
