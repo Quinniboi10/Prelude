@@ -12,22 +12,9 @@
 
 #include "../external/MantaRay/MantaRay.h"
 
-#ifdef __AVX512F__
-constexpr usize ALIGNMENT = 64;
-#else
-constexpr usize ALIGNMENT = 32;
-#endif
-
-
 constexpr usize HL_SIZE        = 1024;
 constexpr i16 EVAL_SCALE       = 160;
 constexpr usize OUTPUT_BUCKETS = 8;
-
-constexpr int RELU   = 0;
-constexpr int CRELU  = 1;
-constexpr int SCRELU = 2;
-
-constexpr int ACTIVATION = SCRELU;
 
 constexpr auto NNUE() {
     using namespace MantaRay;
@@ -43,9 +30,9 @@ constexpr auto NNUE() {
     const auto y0 = SquaredClippedReLU(l0(stm));
     const auto y1 = SquaredClippedReLU(l0(nstm));
 
-    const auto out = Affine(2048, 8, Weights<i16>(64, Clip(1.98)).RowMajor(), Biases<i16>(QA * QB), DivideBy(QA));
+    const auto out = Affine(2 * HL_SIZE, OUTPUT_BUCKETS, Weights<i16>(64, Clip(1.98)).RowMajor(), Biases<i16>(QA * QB), DivideBy(QA));
 
-    return Output(Select<MaterialCount<8>>(out(Concat(y0, y1))), EVAL_SCALE);
+    return Output(Select<MaterialCount<OUTPUT_BUCKETS>>(out(Concat(y0, y1))), EVAL_SCALE);
 }
 
 static_assert(
