@@ -18,6 +18,39 @@ using namespace chess;
 
 using namespace search;
 
+struct MantaRayAdapter {
+    const Board& board;
+
+    explicit MantaRayAdapter(const Board& b) :
+        board(b) {
+    }
+    u64 Pieces(u8 side, MantaRay::Piece piece) const {
+        const Color c      = side == MantaRay::White ? WHITE : BLACK;
+        const PieceType pt = static_cast<PieceType>(piece);
+        return this->board.pieces(c, pt).as_u64();
+    }
+    u64 Occupied() const {
+        return this->board.pieces().as_u64();
+    }
+    u8 King(u8 side) const {
+        const Color c = side == MantaRay::White ? WHITE : BLACK;
+        return this->board.pieces(c, KING).get_lsb().sq;
+    }
+    u8 At(u8 square) const {
+        const Square sq    = Square(square);
+        const Color c      = board.read_sq_color(sq);
+        const PieceType pt = board.read_sq(sq);
+
+        const u8 manta_c = c == WHITE ? MantaRay::White : MantaRay::Black;
+        if (pt == NO_PIECE_TYPE)
+            return 12;
+        return manta_c * 6 + pt;
+    }
+    u8 SideToMove() const {
+        return this->board.stm == WHITE ? MantaRay::White : MantaRay::Black;
+    }
+};
+
 ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag) :
     accumulator_stack(*nnue),
     type(type),
@@ -173,44 +206,11 @@ bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
 }
 
 void ThreadInfo::refresh(const Board& b) {
-    struct Adapter {
-        const Board& board;
-
-        Adapter(const Board& b) :
-            board(b) {
-        }
-        u64 Pieces(u8 side, MantaRay::Piece piece) const {
-            const Color c      = side == MantaRay::White ? WHITE : BLACK;
-            const PieceType pt = static_cast<PieceType>(piece);
-            return this->board.pieces(c, pt).as_u64();
-        }
-        u64 Occupied() const {
-            return this->board.pieces().as_u64();
-        }
-        u8 King(u8 side) const {
-            const Color c = side == MantaRay::White ? WHITE : BLACK;
-            return this->board.pieces(c, KING).get_lsb().sq;
-        }
-        u8 At(u8 square) const {
-            const Square sq    = Square(square);
-            const Color c      = board.read_sq_color(sq);
-            const PieceType pt = board.read_sq(sq);
-
-            const u8 manta_c = c == WHITE ? MantaRay::White : MantaRay::Black;
-            if (pt == NO_PIECE_TYPE)
-                return 12;
-            return manta_c * 6 + pt;
-        }
-        u8 SideToMove() const {
-            return this->board.stm == WHITE ? MantaRay::White : MantaRay::Black;
-        }
-    };
-
-    accumulator_stack.Reset(Adapter(b));
+    accumulator_stack.Reset(MantaRayAdapter(b));
 }
 
 i32 ThreadInfo::eval(const Board& b) {
-    return accumulator_stack.Evaluate(b.stm == WHITE ? MantaRay::White : MantaRay::Black);
+    return accumulator_stack.Evaluate(MantaRayAdapter(b));
 }
 
 void ThreadInfo::reset() {
