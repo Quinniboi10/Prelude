@@ -59,6 +59,7 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool
     deep_fill(history, DEFAULT_HISTORY_VALUE);
     deep_fill(conthist, DEFAULT_HISTORY_VALUE);
     deep_fill(capthist, DEFAULT_HISTORY_VALUE);
+    deep_fill(pawn_corrhist, DEFAULT_HISTORY_VALUE);
 
     break_flag.store(false, std::memory_order_relaxed);
 
@@ -105,6 +106,16 @@ void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
 
     if ((ss - 2)->conthist != nullptr)
         (*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
+}
+
+void ThreadInfo::update_corrhist(const chess::Board &b, i32 depth, i32 best_score, i32 static_eval) {
+    const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / 8, -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
+    pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE].update(bonus);
+}
+
+i32 ThreadInfo::corrected_eval(const chess::Board& b) {
+    const i32 static_eval = this->eval(b);
+    return std::clamp<i32>(static_eval + this->pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
 }
 
 Board ThreadInfo::make_presearch_move(const Board& board, Move m) {

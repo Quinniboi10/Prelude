@@ -66,6 +66,9 @@ namespace search {
         // Capthist is indexed [stm][pt][captured pt][to]
         MultiArray<HistoryEntry<MAX_HISTORY>, 2, 6, 7, 64> capthist;
 
+        // Pawn correction history indexed [stm][pawn key % size]
+        MultiArray<HistoryEntry<MAX_CORRHIST>, 2, CORRHIST_SIZE> pawn_corrhist;
+
         AccumulatorStack accumulator_stack;
 
         std::unordered_set<u64> presearch_hash_history;  // Used for moves made before search starts
@@ -120,6 +123,10 @@ namespace search {
             traced_assert(c != nullptr);
             return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
         }
+
+        void update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval);
+
+        i32 corrected_eval(const chess::Board& b);
 
         chess::Board make_presearch_move(const chess::Board& board, chess::Move m);
 
