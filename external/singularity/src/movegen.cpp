@@ -566,7 +566,12 @@ namespace chess::movegen {
             Board new_board = board;
             new_board.recompute_hash();
             if (board.hash != new_board.hash) {
-                std::cerr << "HASH CHECKS FAILED" << std::endl;
+                std::cerr << "FULL HASH CHECKS FAILED" << std::endl;
+                std::cerr << board << std::endl;
+                std::exit(1);
+            }
+            if (board.pawn_hash != new_board.pawn_hash) {
+                std::cerr << "PAWN HASH CHECKS FAILED" << std::endl;
                 std::cerr << board << std::endl;
                 std::exit(1);
             }

@@ -195,6 +195,10 @@ namespace chess {
 
     void Board::update_hash(Square sq, Color c, PieceType pt) {
         this->hash ^= PIECE_ZTABLE[c][pt][sq.sq];
+
+        if (pt == PAWN) {
+            this->pawn_hash ^= PIECE_ZTABLE[c][PAWN][sq.sq];
+        }
     }
 
     u64 Board::hash_ep() const {
@@ -318,6 +322,7 @@ end_frc_check:
 
     void Board::recompute_hash() {
         this->hash = 0;
+        this->pawn_hash = 0;
 
         for (const Color c : COLORS) {
             for (const PieceType pt : PIECE_TYPES) {

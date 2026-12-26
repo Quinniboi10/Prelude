@@ -96,6 +96,7 @@ namespace chess {
         BitBoard check_mask;
 
         u64 hash;
+        u64 pawn_hash;
 
         int halfmove_clock;
         int fullmove_clock;
