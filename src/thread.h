@@ -132,8 +132,6 @@ namespace search {
 
         void refresh(const chess::Board& b);
         i32 eval(const chess::Board& b);
-
-        void reset();
     };
 
     struct ThreadStackManager {

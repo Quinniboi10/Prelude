@@ -96,8 +96,8 @@ inline i32 piece_value(chess::PieceType pt) {
 tunable(DEFAULT_HISTORY_VALUE, 5);
 constexpr i32 MAX_HISTORY = 16384;
 
-// Aspr windows
-constexpr i32 MIN_ASP_WINDOW_DEPTH = 5;
+// Aspiration windows
+tunable(MIN_ASP_WINDOW_DEPTH, 5 * ONE_PLY);
 tunable(INITIAL_ASP_WINDOW, 30);
 tunable(ASP_WIDENING_FACTOR, 2591);  // Quantized by 1024
 
@@ -110,29 +110,44 @@ tunable(MO_CONTHIST_1PLY_WEIGHT, 1075);
 tunable(MO_CONTHIST_2PLY_WEIGHT, 1067);
 
 // Main search heuristics
+tunable(IIR_MIN_DEPTH, 5 * ONE_PLY);
+tunable(IIR_REDUCTION, ONE_PLY);
+tunable(OPP_BETTER_MIN_REDUCTION, 3 * ONE_PLY);
+tunable(OPP_BETTER_UNREDUCTION, ONE_PLY);
+
+tunable(RFP_MAX_DEPTH, 7 * ONE_PLY);
 tunable(RFP_DEPTH_SCALAR, 66);
 
-constexpr i32 RAZORING_DEPTH = 4;
+tunable(RAZORING_DEPTH, 4 * ONE_PLY);
 tunable(RAZORING_DEPTH_SCALAR, 550);
 
-constexpr int NMP_REDUCTION     = 3;
-constexpr int NMP_DEPTH_DIVISOR = 3;
+tunable(NMP_REDUCTION, 3 * ONE_PLY);
+tunable(NMP_DEPTH_DIVISOR, 3 * ONE_PLY);
+tunable(NMP_VERIFICATION_DEPTH, 14 * ONE_PLY);
 tunable(NMP_EVAL_DIVISOR, 159);
 
+tunable(FUTILITY_PRUNING_DEPTH, 6 * ONE_PLY);
 tunable(FUTILITY_PRUNING_MARGIN, 100);
 tunable(FUTILITY_PRUNING_SCALAR, 78);
 
-constexpr int SE_MIN_DEPTH = 8;
+tunable(SE_MIN_DEPTH, 8 * ONE_PLY);
+tunable(SE_MIN_TT_DEPTH_DIFFERENCE, 3 * ONE_PLY);
+tunable(SE_BETA_DEPTH_SCALAR, ONE_PLY / 2);
 tunable(SE_DOUBLE_MARGIN, 30);
+tunable(SE_EXTENSION, ONE_PLY);
+tunable(SE_DOUBLE_EXTENSION, 2 * ONE_PLY);
+tunable(NEGEXT_REDUCTION, 2 * ONE_PLY);
 
-tunable(LMR_QUIET_CONST, 1456);    // Quantized by 1024
-tunable(LMR_NOISY_CONST, 202);     // Quantized by 1024
-tunable(LMR_QUIET_DIVISOR, 2835);  // Quantized by 1024
+tunable(LMR_MIN_DEPTH, 2 * ONE_PLY);
+// LMR coefficients retain their original 1024 scale.
+tunable(LMR_QUIET_CONST, 1456);
+tunable(LMR_NOISY_CONST, 202);
+tunable(LMR_QUIET_DIVISOR, 2835);
 tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
 tunable(LMR_NONPV, 1046);
 tunable(LMR_TT_NOISY, 1024);
 
-constexpr int MIN_HIST_PRUNING_DEPTH = 5;
+tunable(MIN_HIST_PRUNING_DEPTH, 5 * ONE_PLY);
 tunable(HIST_PRUNING_MARGIN, 499);
 tunable(HIST_PRUNING_SCALAR, 2582);
 
@@ -147,3 +162,5 @@ tunable(QS_FUTILITY_MARGIN, 104);
 // Time management
 tunable(DEFAULT_MOVES_TO_GO, 19018);  // Quantized by 1024
 tunable(INC_DIVISOR, 2156);           // Quantized by 1024
+
+tunable(TT_MIN_REPLACEMENT_DEPTH_DIFF, 4 * ONE_PLY);

@@ -6,6 +6,7 @@
 #include "searcher.h"
 #include "constants.h"
 #include "movepicker.h"
+#include "tunable.h"
 #include "util.h"
 
 #include "../external/singularity/src/movegen.h"
@@ -28,6 +29,8 @@ using std::endl;
 using std::cout;
 
 namespace search {
+    // LMR coefficients use their own scale. Round only after combining the modifiers.
+    constexpr i32 LMR_SCALE = 1024;
     MultiArray<int, 2, MAX_PLY + 1, 219> lmr_table;
     void fill_lmr_table() {
         for (int is_quiet = 0; is_quiet <= 1; is_quiet++)
@@ -40,10 +43,11 @@ namespace search {
                         depth_reduction = 0;
                         continue;
                     }
+                    const double log_product = std::log(depth) * std::log(moves_seen);
                     if (is_quiet)
-                        depth_reduction = 1024 * (static_cast<double>(LMR_QUIET_CONST) / 1024 + std::log(depth) * std::log(moves_seen) / (static_cast<double>(LMR_QUIET_DIVISOR)));
+                        depth_reduction = LMR_QUIET_CONST + LMR_SCALE * log_product / LMR_QUIET_DIVISOR;
                     else
-                        depth_reduction = 1024 * (static_cast<double>(LMR_NOISY_CONST) / 1024 + std::log(depth) * std::log(moves_seen) / (static_cast<double>(LMR_NOISY_DIVISOR) / 1024));
+                        depth_reduction = LMR_NOISY_CONST + LMR_SCALE * log_product / (static_cast<double>(LMR_NOISY_DIVISOR) / LMR_SCALE);
                 }
     }
 
@@ -125,7 +129,7 @@ namespace search {
             }
         }
 
-        Transposition new_entry = Transposition(board.hash, tt_flag == FAIL_LOW ? tt_entry->move : best_move, tt_flag, best_score, 0);
+        Transposition new_entry = Transposition(board.hash, 0, tt_flag == FAIL_LOW ? tt_entry->move : best_move, tt_flag, best_score);
 
         if (this_thread.tt.should_replace(*tt_entry, new_entry))
             this_thread.tt.set_entry(board.hash, new_entry);
@@ -136,8 +140,8 @@ namespace search {
     // Main search
     template<NodeType is_pv>
     i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
-        if (depth + ply > MAX_PLY)
-            depth = MAX_PLY - ply;
+        const i32 max_depth = static_cast<i32>(MAX_PLY - ply) * ONE_PLY;
+        depth = std::min(depth, max_depth);
         if constexpr (is_pv)
             ss->pv.length = 0;
         if (ply > this_thread.seldepth)
@@ -177,7 +181,7 @@ namespace search {
         // Probe Syzygy tables
         int syzygy_min_score = -MATE_SCORE;
         int syzygy_max_score = MATE_SCORE;
-        if (prelude_config.tb_enabled && ply > 0 && ss->excluded.is_null() && board.pieces().popcount() <= tb::pieces && depth >= prelude_config.syzygy_depth && board.halfmove_clock == 0
+        if (prelude_config.tb_enabled && ply > 0 && ss->excluded.is_null() && board.pieces().popcount() <= tb::pieces && depth / ONE_PLY >= prelude_config.syzygy_depth && board.halfmove_clock == 0
             && !board.can_castle(board.stm) && !board.can_castle(~board.stm)) {
             const TableProbe result = tb::probe_pos(board);
             if (result != TableProbe::FAILED) {
@@ -200,7 +204,7 @@ namespace search {
 
                 if (flag == EXACT || flag == FAIL_LOW && score <= alpha || flag == BETA_CUTOFF && score >= beta) {
                     // Save updated TT entry and return
-                    *tt_entry = Transposition(board.hash, Move::null(), flag, score, depth);
+                    *tt_entry = Transposition(board.hash, depth, Move::null(), flag, score);
                     return score;
                 }
 
@@ -217,8 +221,8 @@ namespace search {
         }
 
         // Internal iterative reductions
-        if (ss->excluded.is_null() && (tt_entry->zobrist != board.hash || tt_entry->move.is_null()) && depth > 5)
-            depth--;
+        if (ss->excluded.is_null() && (tt_entry->zobrist != board.hash || tt_entry->move.is_null()) && depth > IIR_MIN_DEPTH)
+            depth -= IIR_REDUCTION;
 
         ss->conthist    = nullptr;
         ss->static_eval = this_thread.eval(board);
@@ -226,32 +230,34 @@ namespace search {
         bool improving     = (ss - 2)->static_eval < ss->static_eval;
         bool opp_worsening = (ss - 1)->static_eval > -ss->static_eval;
 
-        if ((ss - 1)->reduction >= 3 && !opp_worsening)
-            depth++;
+        if ((ss - 1)->reduction >= OPP_BETTER_MIN_REDUCTION && !opp_worsening)
+            depth = std::min(depth + OPP_BETTER_UNREDUCTION, max_depth);
 
         if (!is_pv && ply > 0 && !board.in_check() && ss->excluded.is_null()) {
             // Reverse futility pruning
-            int rfp_margin = RFP_DEPTH_SCALAR * (depth - improving);
-            if (ss->static_eval - rfp_margin >= beta && depth < 7)
+            int rfp_margin = RFP_DEPTH_SCALAR * (depth - improving * ONE_PLY) / ONE_PLY;
+            if (ss->static_eval - rfp_margin >= beta && depth < RFP_MAX_DEPTH)
                 return ss->static_eval;
 
             // Razoring
-            if (depth < RAZORING_DEPTH && ss->static_eval + RAZORING_DEPTH_SCALAR * depth < alpha)
+            if (depth < RAZORING_DEPTH && ss->static_eval + RAZORING_DEPTH_SCALAR * depth / ONE_PLY < alpha)
                 return ss->static_eval;
 
             // Null move pruning
             if (this_thread.can_null_move(board, ss) && ss->static_eval >= beta && ply >= this_thread.min_nmp_ply) {
-                const int reduction = NMP_REDUCTION + std::min(2, (ss->static_eval - beta) / NMP_EVAL_DIVISOR) + depth / NMP_DEPTH_DIVISOR;
+                // Keep the eval and depth bonuses in whole plies.
+                const i32 extra_plies = std::min(2, (ss->static_eval - beta) / NMP_EVAL_DIVISOR) + depth / NMP_DEPTH_DIVISOR;
+                const i32 reduction   = NMP_REDUCTION + extra_plies * ONE_PLY;
 
                 auto [test_board, _] = this_thread.make_null_move(board, ss);
                 i32 score            = -search<NodeType::NONPV>(test_board, depth - reduction, ply + 1, -beta, -beta + 1, ss + 1, this_thread, sl);
 
                 if (score >= beta) {
                     // Verification search to guard zugzwang
-                    if (depth <= 14 || this_thread.min_nmp_ply > 0)
+                    if (depth <= NMP_VERIFICATION_DEPTH || this_thread.min_nmp_ply > 0)
                         return is_win(score) ? beta : score;
 
-                    this_thread.min_nmp_ply = ply + (depth - NMP_REDUCTION) * 3 / 4;
+                    this_thread.min_nmp_ply = ply + (depth - NMP_REDUCTION) * 3 / (4 * ONE_PLY);
                     score                   = search<NodeType::NONPV>(board, depth - NMP_REDUCTION, ply, beta - 1, beta, ss, this_thread, sl);
                     this_thread.min_nmp_ply = 0;
 
@@ -319,26 +325,26 @@ namespace search {
 
             if (ply > 0 && !is_loss(best_score)) {
                 // Late move pruning
-                if (!skip_quiets && is_quiet(m) && moves_searched >= (6 + depth * depth) / (2 - improving)) {
+                if (!skip_quiets && is_quiet(m) && moves_searched >= (6 + static_cast<i64>(depth) * depth / (ONE_PLY * ONE_PLY)) / (2 - improving)) {
                     skip_quiets = true;
                     continue;
                 }
 
                 // Futility pruning
-                if (!board.in_check() && depth < 6 && is_quiet(m) && ss->static_eval + FUTILITY_PRUNING_MARGIN + FUTILITY_PRUNING_SCALAR * depth < alpha) {
+                if (!board.in_check() && depth < FUTILITY_PRUNING_DEPTH && is_quiet(m) && ss->static_eval + FUTILITY_PRUNING_MARGIN + FUTILITY_PRUNING_SCALAR * depth / ONE_PLY < alpha) {
                     skip_quiets = true;
                     continue;
                 }
 
                 // History pruning
-                if (depth <= MIN_HIST_PRUNING_DEPTH && ss->history_score < -HIST_PRUNING_MARGIN - HIST_PRUNING_SCALAR * depth) {
+                if (depth <= MIN_HIST_PRUNING_DEPTH && ss->history_score < -HIST_PRUNING_MARGIN - HIST_PRUNING_SCALAR * depth / ONE_PLY) {
                     if (is_quiet(m))
                         skip_quiets = true;
                     continue;
                 }
 
                 // SEE pruning
-                if (!see(board, m, -SEE_PRUNING_DEPTH_SCALAR * depth))
+                if (!see(board, m, -SEE_PRUNING_DEPTH_SCALAR * depth / ONE_PLY))
                     continue;
             }
 
@@ -347,11 +353,11 @@ namespace search {
             this_thread.nodes++;
             moves_searched++;
 
-            usize extension = 0;
+            i32 extension = 0;
             // Singular extensions
-            if (ply > 0 && depth >= SE_MIN_DEPTH && tt_hit && m == tt_entry->move && tt_entry->depth >= depth - 3 && tt_entry->flag != FAIL_LOW) {
-                const i32 s_beta  = std::max(-INF_INT + 1, tt_entry->score - depth * 2);
-                const i32 s_depth = (depth - 1) / 2;
+            if (ply > 0 && depth >= SE_MIN_DEPTH && tt_hit && m == tt_entry->move && tt_entry->depth >= depth - SE_MIN_TT_DEPTH_DIFFERENCE && tt_entry->flag != FAIL_LOW) {
+                const i32 s_beta  = std::max(-INF_INT + 1, tt_entry->score - depth / SE_BETA_DEPTH_SCALAR);
+                const i32 s_depth = (depth - ONE_PLY) / (2 * ONE_PLY) * ONE_PLY;  // Verify at whole-ply depth.
 
                 ss->excluded    = m;
                 const i32 score = search<NodeType::NONPV>(board, s_depth, ply, s_beta - 1, s_beta, ss, this_thread, sl);
@@ -359,28 +365,27 @@ namespace search {
 
                 if (score < s_beta) {
                     if (!is_pv && score < s_beta - SE_DOUBLE_MARGIN)
-                        extension = 2;
+                        extension = SE_DOUBLE_EXTENSION;
                     else
-                        extension = 1;
+                        extension = SE_EXTENSION;
                 }
                 // Multicut
                 else if (s_beta >= beta)
                     return s_beta;
                 // Negative extentions
                 else if (tt_entry->score >= beta)
-                    extension = -2;
+                    extension = -NEGEXT_REDUCTION;
             }
 
-            i32 new_depth = depth + extension - 1;
+            i32 new_depth = depth + extension - ONE_PLY;
 
             auto [test_board, _] = this_thread.make_move(board, m, ss);
 
             i16 score;
-            if (depth >= 2 && moves_searched >= 5 + 2 * (ply == 0) && !test_board.in_check()) {
+            if (depth >= LMR_MIN_DEPTH && moves_searched >= 5 + 2 * (ply == 0) && !test_board.in_check()) {
                 // Late move reduction
-                i32 depth_reduction = lmr_table[is_quiet(m)][depth][moves_searched] + !is_pv * LMR_NONPV + (tt_hit && !is_quiet(tt_entry->move)) * LMR_TT_NOISY;
-
-                ss->reduction = depth_reduction / 1024;
+                const i32 reduction = lmr_table[is_quiet(m)][depth / ONE_PLY][moves_searched] + !is_pv * LMR_NONPV + (tt_hit && !is_quiet(tt_entry->move)) * LMR_TT_NOISY;
+                ss->reduction       = reduction / LMR_SCALE * ONE_PLY;
 
                 score = -search<NodeType::NONPV>(test_board, new_depth - ss->reduction, ply + 1, -alpha - 1, -alpha, ss + 1, this_thread, sl);
 
@@ -404,8 +409,9 @@ namespace search {
                 }
             }
             if (score >= beta) {
-                tt_flag   = BETA_CUTOFF;
-                int bonus = HIST_BONUS_A * depth * depth + HIST_BONUS_B * depth;
+                tt_flag = BETA_CUTOFF;
+                const i64 scaled_bonus = static_cast<i64>(HIST_BONUS_A) * depth + HIST_BONUS_B * ONE_PLY;
+                const i32 bonus        = scaled_bonus * depth / (ONE_PLY * ONE_PLY);
                 if (is_quiet(m)) {
                     this_thread.update_hist(board.stm, m, bonus);
                     this_thread.update_conthist(ss, board, m, bonus);
@@ -449,7 +455,7 @@ namespace search {
             else if (is_win(best_score))
                 tt_score = best_score + ply;
 
-            Transposition new_entry = Transposition(board.hash, tt_flag == FAIL_LOW ? tt_entry->move : best_move, tt_flag, tt_score, depth);
+            Transposition new_entry = Transposition(board.hash, depth, tt_flag == FAIL_LOW ? tt_entry->move : best_move, tt_flag, tt_score);
 
             if (this_thread.tt.should_replace(*tt_entry, new_entry))
                 this_thread.tt.set_entry(board.hash, new_entry);
@@ -490,7 +496,7 @@ namespace search {
 
         std::memset(static_cast<void*>(stack.get()), 0, sizeof(SearchStack) * (MAX_PLY + 3));
 
-        usize depth = std::min(sp.depth, MAX_PLY);
+        const i32 depth = static_cast<i32>(std::min(sp.depth, MAX_PLY)) * ONE_PLY;
 
         i32 last_score{};
         PVList last_pv{};
@@ -533,8 +539,8 @@ namespace search {
             }
         }
 
-        for (usize curr_depth = 1; curr_depth <= depth; curr_depth++) {
-            SearchLimit& sl = curr_depth == 1 ? depth_one_sl : main_sl;
+        for (i32 curr_depth = ONE_PLY; curr_depth <= depth; curr_depth += ONE_PLY) {
+            SearchLimit& sl = curr_depth == ONE_PLY ? depth_one_sl : main_sl;
 
             i32 score = 0;
 
@@ -561,7 +567,7 @@ namespace search {
                 }
             }
 
-            if (curr_depth == 1) {
+            if (curr_depth == ONE_PLY) {
                 last_score = score;
                 last_pv    = ss->pv;
             }
@@ -570,7 +576,7 @@ namespace search {
                 break;
 
             if (is_main) {
-                searcher->update_status(board, curr_depth, score, ss->pv);
+                searcher->update_status(board, curr_depth / ONE_PLY, score, ss->pv);
                 if (prelude_config.uci_enabled)
                     cout << searcher->report_uci(board) << endl;
                 else

@@ -4,26 +4,31 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <thread>
 #include <vector>
 
+#include "tunable.h"
+
 using namespace chess;
+
+static_assert(MAX_PLY * ONE_PLY <= std::numeric_limits<u16>::max());
 
 Transposition::Transposition() {
     zobrist = 0;
+    depth   = 0;
     move    = Move();
     flag    = 0;
     score   = 0;
-    depth   = 0;
     age     = 0;
 }
 
-Transposition::Transposition(u64 zobrist_key, Move best_move, u8 flag, i16 score, u8 depth) {
+Transposition::Transposition(u64 zobrist_key, u16 depth, Move best_move, u8 flag, i16 score) {
     this->zobrist = zobrist_key;
+    this->depth   = depth;
     this->move    = best_move;
     this->flag    = flag;
     this->score   = score;
-    this->depth   = depth;
     age           = 0;
 }
 
@@ -99,7 +104,7 @@ void TranspositionTable::update_age() {
 }
 
 bool TranspositionTable::should_replace(const Transposition& entry, const Transposition& new_entry) const {
-    return new_entry.flag == EXACT || new_entry.zobrist != entry.zobrist || new_entry.age != entry.age || new_entry.depth < entry.depth + 4;
+    return new_entry.flag == EXACT || new_entry.zobrist != entry.zobrist || new_entry.age != entry.age || new_entry.depth < entry.depth + TT_MIN_REPLACEMENT_DEPTH_DIFF;
 }
 
 usize TranspositionTable::hashfull() const {

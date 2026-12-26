@@ -10,15 +10,17 @@
 
 struct Transposition {
     u64 zobrist;
+    u16 depth;
     chess::Move move;
     i16 score;
     u8 flag;
-    u8 depth;
     u8 age;
 
     Transposition();
-    Transposition(u64 zobrist_key, chess::Move best_move, u8 flag, i16 score, u8 depth);
+    Transposition(u64 zobrist_key, u16 depth, chess::Move best_move, u8 flag, i16 score);
 };
+
+static_assert(sizeof(Transposition) == 16);
 
 class TranspositionTable {
     Transposition* table;

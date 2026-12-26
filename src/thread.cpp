@@ -56,9 +56,9 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool
     type(type),
     tt(tt),
     break_flag(break_flag) {
-    deep_fill(history, DEFAULT_HISTORY_VALUE);
-    deep_fill(conthist, DEFAULT_HISTORY_VALUE);
-    deep_fill(capthist, DEFAULT_HISTORY_VALUE);
+    deep_fill(history, HistoryEntry<MAX_HISTORY>());
+    deep_fill(conthist, HistoryEntry<MAX_HISTORY>());
+    deep_fill(capthist, HistoryEntry<MAX_HISTORY>());
 
     break_flag.store(false, std::memory_order_relaxed);
 
@@ -206,17 +206,4 @@ void ThreadInfo::refresh(const Board& b) {
 
 i32 ThreadInfo::eval(const Board& b) {
     return accumulator_stack.Evaluate(MantaRayAdapter(b));
-}
-
-void ThreadInfo::reset() {
-    deep_fill(history, DEFAULT_HISTORY_VALUE);
-    deep_fill(conthist, DEFAULT_HISTORY_VALUE);
-    deep_fill(capthist, DEFAULT_HISTORY_VALUE);
-
-    presearch_hash_history.clear();
-
-    nodes.store(0, std::memory_order_relaxed);
-    tb_hits.store(0, std::memory_order_relaxed);
-    seldepth    = 0;
-    min_nmp_ply = 0;
 }
