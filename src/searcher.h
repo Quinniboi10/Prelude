@@ -28,7 +28,6 @@ struct Searcher {
         tt.clear();
         stop_flag.store(true);
         time.reset();
-        main_data->reset();
     }
 
     void start(chess::Board& board, search::SearchParams sp);
@@ -44,9 +43,10 @@ struct Searcher {
 
     void reset() {
         tt.clear();
-        main_data->reset();
-        for (search::ThreadInfo& w : worker_data)
-            w.reset();
+        const int n_threads = 1 + this->worker_data.size();
+        make_threads(1); // Kill all workers
+        main_data = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, tt, stop_flag);
+        make_threads(n_threads); // Restart the workers
     }
 
     void update_status(const chess::Board& board, usize depth, i32 score, const PVList& pv);

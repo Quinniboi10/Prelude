@@ -1,5 +1,6 @@
 #include "thread.h"
 
+#include "config.h"
 #include "nnue.h"
 #include "search.h"
 #include "util.h"
@@ -56,10 +57,10 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool
     type(type),
     tt(tt),
     break_flag(break_flag) {
-    deep_fill(history, DEFAULT_HISTORY_VALUE);
-    deep_fill(conthist, DEFAULT_HISTORY_VALUE);
-    deep_fill(capthist, DEFAULT_HISTORY_VALUE);
-    deep_fill(pawn_corrhist, DEFAULT_HISTORY_VALUE);
+    deep_fill(history, HistoryEntry<MAX_HISTORY>());
+    deep_fill(conthist, HistoryEntry<MAX_HISTORY>());
+    deep_fill(capthist, HistoryEntry<MAX_HISTORY>());
+    deep_fill(pawn_corrhist, HistoryEntry<MAX_CORRHIST>{});
 
     break_flag.store(false, std::memory_order_relaxed);
 
@@ -109,7 +110,7 @@ void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
 }
 
 void ThreadInfo::update_corrhist(const chess::Board &b, i32 depth, i32 best_score, i32 static_eval) {
-    const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / 8, -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
+    const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / (8 * ONE_PLY), -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
     pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE].update(bonus);
 }
 
@@ -217,17 +218,4 @@ void ThreadInfo::refresh(const Board& b) {
 
 i32 ThreadInfo::eval(const Board& b) {
     return accumulator_stack.Evaluate(MantaRayAdapter(b));
-}
-
-void ThreadInfo::reset() {
-    deep_fill(history, DEFAULT_HISTORY_VALUE);
-    deep_fill(conthist, DEFAULT_HISTORY_VALUE);
-    deep_fill(capthist, DEFAULT_HISTORY_VALUE);
-
-    presearch_hash_history.clear();
-
-    nodes.store(0, std::memory_order_relaxed);
-    tb_hits.store(0, std::memory_order_relaxed);
-    seldepth    = 0;
-    min_nmp_ply = 0;
 }

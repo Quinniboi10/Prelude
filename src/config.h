@@ -12,6 +12,7 @@ constexpr i32 CORRHIST_SIZE = 16384;
 
 // ************ SEARCH ************
 constexpr usize MAX_PLY   = 255;
+constexpr i32 ONE_PLY     = 128;
 constexpr i16 BENCH_DEPTH = 12;
 
 struct PreludeConfig {
