@@ -3,6 +3,7 @@
 #include "config.h"
 #include "ttable.h"
 #include "pvlist.h"
+#include "thread.h"
 #include "stopwatch.h"
 
 #include "../external/singularity/src/multiarray.h"
@@ -27,23 +28,6 @@ struct MoveEvaluation {
 };
 
 namespace search {
-    struct ThreadInfo;
-    struct ThreadStackManager;
-    using ConthistSegment = MultiArray<i32, 2, 6, 64>;
-
-    struct SearchStack {
-        PVList pv;
-        i64 history_score;
-        i32 reduction;
-        ConthistSegment* conthist;
-        chess::Move excluded;
-        i16 static_eval;
-        bool from_null;
-    };
-    enum ThreadType {
-        MAIN      = 1,
-        SECONDARY = 0
-    };
     enum NodeType {
         NONPV,
         PV

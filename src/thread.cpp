@@ -100,16 +100,11 @@ i64 ThreadInfo::get_quiet_history(Board& b, SearchStack* ss, Move m) const {
 void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
     traced_assert(ss != nullptr);
 
-    auto update_entry = [&](int& entry) {
-        int clamped_bonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        entry += clamped_bonus - entry * std::abs(clamped_bonus) / MAX_HISTORY;
-    };
-
     if ((ss - 1)->conthist != nullptr)
-        update_entry((*(ss - 1)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq]);
+        (*(ss - 1)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
 
     if ((ss - 2)->conthist != nullptr)
-        update_entry((*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq]);
+        (*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
 }
 
 Board ThreadInfo::make_presearch_move(const Board& board, Move m) {

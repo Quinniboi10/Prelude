@@ -10,20 +10,61 @@
 
 #include "config.h"
 #include "types.h"
-#include "search.h"
 #include "tunable.h"
 #include "nnue.h"
+#include "pvlist.h"
+#include "ttable.h"
 
 namespace search {
+    struct ThreadStackManager;
+    
+    enum ThreadType {
+        MAIN      = 1,
+        SECONDARY = 0
+    };
+    
+    template<i32 MAX_VALUE>
+    struct HistoryEntry {
+        i32 value;
+    
+        HistoryEntry() :
+            value(DEFAULT_HISTORY_VALUE) {
+        }
+        HistoryEntry(const i32 v) :
+            value(v) {
+        }
+    
+        operator i32() const {
+            return value;
+        }
+    
+        void update(const i32 bonus) {
+            const i32 clamped_bonus = std::clamp<i32>(bonus, -MAX_VALUE, MAX_VALUE);
+            value += clamped_bonus - value * abs(clamped_bonus) / MAX_VALUE;
+        }
+    };
+
+    using ConthistSegment = MultiArray<HistoryEntry<MAX_HISTORY>, 2, 6, 64>;
+
+    struct SearchStack {
+        PVList pv;
+        i64 history_score;
+        i32 reduction;
+        ConthistSegment* conthist;
+        chess::Move excluded;
+        i16 static_eval;
+        bool from_null;
+    };
+    
     struct ThreadInfo {
         // History is indexed [stm][from][to]
-        MultiArray<i32, 2, 64, 64> history;
+        MultiArray<HistoryEntry<MAX_HISTORY>, 2, 64, 64> history;
 
         // Conthist is indexed [last stm][last pt][last to][stm][pt][to]
         MultiArray<ConthistSegment, 2, 6, 64> conthist;
 
         // Capthist is indexed [stm][pt][captured pt][to]
-        MultiArray<i32, 2, 6, 7, 64> capthist;
+        MultiArray<HistoryEntry<MAX_HISTORY>, 2, 6, 7, 64> capthist;
 
         AccumulatorStack accumulator_stack;
 
@@ -53,8 +94,7 @@ namespace search {
         i64 get_quiet_history(chess::Board& b, SearchStack* ss, chess::Move m) const;
 
         void update_hist(chess::Color stm, chess::Move m, i32 bonus) {
-            i32 clamped_bonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-            history[stm][m.from().sq][m.to().sq] += clamped_bonus - history[stm][m.from().sq][m.to().sq] * std::abs(clamped_bonus) / MAX_HISTORY;
+            history[stm][m.from().sq][m.to().sq].update(bonus);
         }
 
         i32 get_hist(chess::Color stm, chess::Move m) const {
@@ -62,9 +102,7 @@ namespace search {
         }
 
         void update_capthist(chess::Board& b, chess::Move m, i32 bonus) {
-            i32 clamped_bonus = std::clamp<i32>(bonus, -MAX_HISTORY, MAX_HISTORY);
-            i32& entry        = capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
-            entry += clamped_bonus - entry * std::abs(clamped_bonus) / MAX_HISTORY;
+            capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq].update(bonus);
         }
 
         i32 get_capthist(chess::Board& b, chess::Move m) const {
