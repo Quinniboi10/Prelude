@@ -43,3 +43,40 @@ static_assert(
 using AccumulatorStack = MantaRay::AccumulatorStack<NNUE, MAX_PLY + 1>;
 
 inline auto nnue = std::make_unique<MantaRay::Network<NNUE>>();
+
+struct MantaRayAdapter {
+    const chess::Board& board;
+
+    explicit MantaRayAdapter(const chess::Board& b) :
+        board(b) {
+    }
+    u64 Pieces(u8 side, MantaRay::Piece piece) const {
+        using namespace chess;
+        const Color c      = side == MantaRay::White ? WHITE : BLACK;
+        const PieceType pt = static_cast<PieceType>(piece);
+        return this->board.pieces(c, pt).as_u64();
+    }
+    u64 Occupied() const {
+        return this->board.pieces().as_u64();
+    }
+    u8 King(u8 side) const {
+        using namespace chess;
+        const Color c = side == MantaRay::White ? WHITE : BLACK;
+        return this->board.pieces(c, KING).get_lsb().sq;
+    }
+    u8 At(u8 square) const {
+        using namespace chess;
+        const Square sq    = Square(square);
+        const Color c      = board.read_sq_color(sq);
+        const PieceType pt = board.read_sq(sq);
+
+        const u8 manta_c = c == WHITE ? MantaRay::White : MantaRay::Black;
+        if (pt == NO_PIECE_TYPE)
+            return 12;
+        return manta_c * 6 + pt;
+    }
+    u8 SideToMove() const {
+        using namespace chess;
+        return this->board.stm == WHITE ? MantaRay::White : MantaRay::Black;
+    }
+};

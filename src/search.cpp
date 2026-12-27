@@ -1,4 +1,5 @@
 #include "search.h"
+#include "nnue.h"
 #include "tb.h"
 #include "config.h"
 #include "cursor.h"
@@ -22,6 +23,7 @@
 #include <memory>
 #include <string>
 #include <cmath>
+#include <utility>
 
 using namespace chess;
 using std::cerr;
@@ -494,9 +496,7 @@ namespace search {
                 (board.stm == WHITE ? sp.wtime : sp.btime) / (static_cast<double>(DEFAULT_MOVES_TO_GO) / 1024) + (board.stm == WHITE ? sp.winc : sp.binc) / (static_cast<double>(INC_DIVISOR) / 1024);
 
         if (search_time != 0)
-            search_time -= prelude_config.move_overhead;
-
-        i64 soft_time = search_time * 0.6;
+            search_time = std::max<i64>(1, search_time - prelude_config.move_overhead);
 
         SearchLimit depth_one_sl(sp.time, 0, sp.nodes);
         SearchLimit main_sl(sp.time, search_time, sp.nodes);
@@ -510,6 +510,22 @@ namespace search {
 
         i32 last_score{};
         PVList last_pv{};
+
+        // Of all the legal moves, which one will favor STM the most according to the NNUE?
+        const Move net_predicted_move = [&]() {
+            const MoveList moves = movegen::generate_moves(board, movegen::ALL_MOVES);
+            std::vector<std::pair<Move, i32>> move_eval_pairs;
+            move_eval_pairs.reserve(moves.size());
+            
+            for (const Move m : moves) {
+                const i32 eval = -nnue->Evaluate(MantaRayAdapter(board.move(m))); // Flip the sign since board.move flips STM
+                move_eval_pairs.push_back(std::make_pair(m, eval));
+            }
+            
+            return std::ranges::max(move_eval_pairs, {}, [](const auto& a){ return a.second; }).first;
+        }();
+
+        usize depths_of_agreement{}; // Number of depths where the best move has agreed with the net's prediction
 
         auto count_nodes = [&]() {
             u64 nodes = this_thread.nodes;
@@ -526,6 +542,10 @@ namespace search {
 
             cout << board << "\n" << endl;
         }
+
+        const auto get_soft_time = [&]() {
+            return depths_of_agreement > 3 ? search_time * 0.45 : search_time * 0.6;
+        };
 
         this_thread.root_moves = MoveList{};
         if (prelude_config.tb_enabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::pieces) {
@@ -596,6 +616,13 @@ namespace search {
             last_score = score;
             last_pv    = ss->pv;
 
+            if (ss->pv.moves[0] == net_predicted_move) {
+                depths_of_agreement += 1;
+            }
+            else {
+                depths_of_agreement = 0;
+            }
+
             if (sp.soft_nodes > 0 && count_nodes() > sp.soft_nodes)
                 break;
 
@@ -605,6 +632,7 @@ namespace search {
                     break;
 
                 // Soft TM
+                const u64 soft_time = get_soft_time();
                 if (soft_time > 0 && static_cast<i64>(sp.time.elapsed()) >= soft_time)
                     break;
             }
