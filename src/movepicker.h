@@ -39,11 +39,11 @@ struct MovePicker {
     u16 seen;
     chess::Move tt_move;
 
-    MovePicker(chess::Board& board, search::ThreadInfo& this_thread, search::SearchStack* ss = nullptr) {
+    MovePicker(chess::Board& board, search::ThreadInfo& this_thread, Transposition* tt_entry, search::SearchStack* ss = nullptr) {
         moves = chess::movegen::generate_moves(board, mode);
         seen  = 0;
 
-        tt_move = this_thread.tt.get_entry(board.hash)->move;
+        tt_move = tt_entry->move();
 
         for (usize i = 0; i < moves.size(); i++) {
             const chess::Move m = moves.begin()[i];

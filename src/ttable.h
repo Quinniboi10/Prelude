@@ -8,16 +8,45 @@
 #include <thread>
 #include <cstring>
 
-struct Transposition {
-    u64 zobrist;
-    u16 depth;
-    chess::Move move;
-    i16 score;
-    u8 flag;
-    u8 age;
+class Transposition {
+    u64 hash_;
+    u16 depth_;
+    chess::Move move_;
+    i16 score_;
+    u8 flag_pv_;  // First bit is the PV bool, last 7 represent the flag type
+    u8 age_;
 
+    static_assert(sizeof(flag_pv_) == 1);
+
+   public:
     Transposition();
-    Transposition(u64 zobrist_key, u16 depth, chess::Move best_move, u8 flag, i16 score);
+    Transposition(u64 hash, u16 depth, chess::Move best_move, u8 flag, i16 score, bool is_pv);
+
+    u64 hash() const {
+        return this->hash_;
+    }
+    u16 fractional_depth() const {
+        return this->depth_;
+    }
+    chess::Move move() const {
+        return this->move_;
+    }
+    i16 score() const {
+        return this->score_;
+    }
+    TTFlag flag() const {
+        return static_cast<TTFlag>(this->flag_pv_ & ~(1 << 7));
+    }
+    bool is_pv() const {
+        return this->flag_pv_ >> 7;
+    }
+    u8 age() const {
+        return this->age_;
+    }
+
+    void set_age(u8 age) {
+        this->age_ = age;
+    }
 };
 
 static_assert(sizeof(Transposition) == 16);

@@ -15,21 +15,21 @@ using namespace chess;
 static_assert(MAX_PLY * ONE_PLY <= std::numeric_limits<u16>::max());
 
 Transposition::Transposition() {
-    zobrist = 0;
-    depth   = 0;
-    move    = Move();
-    flag    = 0;
-    score   = 0;
-    age     = 0;
+    hash_    = 0;
+    depth_   = 0;
+    move_    = Move();
+    flag_pv_ = 0;
+    score_   = 0;
+    age_     = 0;
 }
 
-Transposition::Transposition(u64 zobrist_key, u16 depth, Move best_move, u8 flag, i16 score) {
-    this->zobrist = zobrist_key;
-    this->depth   = depth;
-    this->move    = best_move;
-    this->flag    = flag;
-    this->score   = score;
-    age           = 0;
+Transposition::Transposition(u64 hash, u16 depth, Move best_move, u8 flag, i16 score, bool is_pv) {
+    this->hash_    = hash;
+    this->depth_   = depth;
+    this->move_    = best_move;
+    this->flag_pv_ = flag | (is_pv << 7);
+    this->score_   = score;
+    age_           = 0;
 }
 
 TranspositionTable::TranspositionTable(usize size_in_mb) {
@@ -91,7 +91,7 @@ void TranspositionTable::prefetch(u64 key) {
 }
 
 void TranspositionTable::set_entry(u64 key, Transposition& entry) {
-    entry.age         = age;
+    entry.set_age(age);
     table[index(key)] = entry;
 }
 
@@ -104,14 +104,14 @@ void TranspositionTable::update_age() {
 }
 
 bool TranspositionTable::should_replace(const Transposition& entry, const Transposition& new_entry) const {
-    return new_entry.flag == EXACT || new_entry.zobrist != entry.zobrist || new_entry.age != entry.age || new_entry.depth < entry.depth + TT_MIN_REPLACEMENT_DEPTH_DIFF;
+    return new_entry.flag() == EXACT || new_entry.hash() != entry.hash() || new_entry.age() != entry.age() || new_entry.fractional_depth() < entry.fractional_depth() + TT_MIN_REPLACEMENT_DEPTH_DIFF;
 }
 
 usize TranspositionTable::hashfull() const {
     usize samples = std::min((u64) 1000, size);
     usize hits    = 0;
     for (usize sample = 0; sample < samples; sample++)
-        hits += table[sample].zobrist != 0;
+        hits += table[sample].hash() != 0;
     usize hash = (int) (hits / (double) samples * 1000);
     traced_assert(hash <= 1000);
     return hash;
