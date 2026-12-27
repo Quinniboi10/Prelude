@@ -44,9 +44,9 @@ struct Searcher {
     void reset() {
         tt.clear();
         const int n_threads = 1 + this->worker_data.size();
-        make_threads(1); // Kill all workers
+        make_threads(1);  // Kill all workers
         main_data = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, tt, stop_flag);
-        make_threads(n_threads); // Restart the workers
+        make_threads(n_threads);  // Restart the workers
     }
 
     void update_status(const chess::Board& board, usize depth, i32 score, const PVList& pv);

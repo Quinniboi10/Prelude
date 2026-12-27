@@ -17,27 +17,27 @@
 
 namespace search {
     struct ThreadStackManager;
-    
+
     enum ThreadType {
         MAIN      = 1,
         SECONDARY = 0
     };
-    
+
     template<i32 MAX_VALUE>
     struct HistoryEntry {
         i32 value;
-    
+
         HistoryEntry() :
             value(DEFAULT_HISTORY_VALUE) {
         }
         HistoryEntry(const i32 v) :
             value(v) {
         }
-    
+
         operator i32() const {
             return value;
         }
-    
+
         void update(const i32 bonus) {
             const i32 clamped_bonus = std::clamp<i32>(bonus, -MAX_VALUE, MAX_VALUE);
             value += clamped_bonus - value * abs(clamped_bonus) / MAX_VALUE;
@@ -55,7 +55,7 @@ namespace search {
         i16 static_eval;
         bool from_null;
     };
-    
+
     struct ThreadInfo {
         // History is indexed [stm][from][to]
         MultiArray<HistoryEntry<MAX_HISTORY>, 2, 64, 64> history;

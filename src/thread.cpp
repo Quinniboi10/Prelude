@@ -109,7 +109,7 @@ void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
         (*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
 }
 
-void ThreadInfo::update_corrhist(const chess::Board &b, i32 depth, i32 best_score, i32 static_eval) {
+void ThreadInfo::update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
     const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / (8 * ONE_PLY), -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
     pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE].update(bonus);
 }

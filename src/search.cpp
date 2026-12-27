@@ -141,7 +141,7 @@ namespace search {
     template<NodeType is_pv>
     i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
         const i32 max_depth = static_cast<i32>(MAX_PLY - ply) * ONE_PLY;
-        depth = std::min(depth, max_depth);
+        depth               = std::min(depth, max_depth);
         if constexpr (is_pv)
             ss->pv.length = 0;
         if (ply > this_thread.seldepth)
@@ -384,8 +384,13 @@ namespace search {
             i16 score;
             if (depth >= LMR_MIN_DEPTH && moves_searched >= 5 + 2 * (ply == 0) && !test_board.in_check()) {
                 // Late move reduction
-                const i32 reduction = lmr_table[is_quiet(m)][depth / ONE_PLY][moves_searched] + !is_pv * LMR_NONPV + (tt_hit && !is_quiet(tt_entry->move)) * LMR_TT_NOISY;
-                ss->reduction       = reduction / LMR_SCALE * ONE_PLY;
+                i32 reduction = lmr_table[is_quiet(m)][depth / ONE_PLY][moves_searched];
+                if (!is_pv)
+                    reduction += LMR_NONPV;
+                if (tt_hit && !is_quiet(tt_entry->move))
+                    reduction += LMR_TT_NOISY;
+
+                ss->reduction = reduction / LMR_SCALE * ONE_PLY;
 
                 score = -search<NodeType::NONPV>(test_board, new_depth - ss->reduction, ply + 1, -alpha - 1, -alpha, ss + 1, this_thread, sl);
 
@@ -409,7 +414,7 @@ namespace search {
                 }
             }
             if (score >= beta) {
-                tt_flag = BETA_CUTOFF;
+                tt_flag                = BETA_CUTOFF;
                 const i64 scaled_bonus = static_cast<i64>(HIST_BONUS_A) * depth + HIST_BONUS_B * ONE_PLY;
                 const i32 bonus        = scaled_bonus * depth / (ONE_PLY * ONE_PLY);
                 if (is_quiet(m)) {
@@ -456,7 +461,8 @@ namespace search {
                 tt_score = best_score + ply;
 
             // Update correction histories
-            if (!board.in_check() && (!board.is_capture(best_move) || best_move.is_null()) && (tt_flag == EXACT || tt_flag == BETA_CUTOFF && best_score > ss->static_eval || tt_flag == FAIL_LOW && best_score < ss->static_eval))
+            if (!board.in_check() && (!board.is_capture(best_move) || best_move.is_null())
+                && (tt_flag == EXACT || tt_flag == BETA_CUTOFF && best_score > ss->static_eval || tt_flag == FAIL_LOW && best_score < ss->static_eval))
                 this_thread.update_corrhist(board, depth, best_score, ss->static_eval);
 
             Transposition new_entry = Transposition(board.hash, depth, tt_flag == FAIL_LOW ? tt_entry->move : best_move, tt_flag, tt_score);
