@@ -43,7 +43,8 @@ struct MovePicker {
         moves = chess::movegen::generate_moves(board, mode);
         seen  = 0;
 
-        tt_move = tt_entry->move();
+        const bool tt_hit = tt_entry->hash() == board.hash;
+        tt_move = tt_hit ? tt_entry->move() : chess::Move::null();
 
         for (usize i = 0; i < moves.size(); i++) {
             const chess::Move m = moves.begin()[i];
