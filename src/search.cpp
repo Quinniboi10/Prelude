@@ -389,8 +389,10 @@ namespace search {
                     reduction += LMR_NONPV;
                 if (tt_hit && !is_quiet(tt_entry->move()))
                     reduction += LMR_TT_NOISY;
+                if (test_board.in_check())
+                    reduction -= LMR_GIVES_CHECK;
 
-                ss->reduction = reduction / LMR_SCALE * ONE_PLY;
+                ss->reduction = reduction * ONE_PLY / LMR_SCALE;
 
                 score = -search<NodeType::NONPV>(test_board, new_depth - ss->reduction, ply + 1, -alpha - 1, -alpha, ss + 1, this_thread, sl);
 
