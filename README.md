@@ -20,6 +20,7 @@ Prelude is a UCI-compatible chess engine utilizing advanced search\* algorithms 
    - **`bench <depth>`**: Benchmarks engine performance on test positions.
    - **`datagen <threads>`**: Starts datagen with the given number of threads.
    - **`position kiwipete`**: Loads the "Kiwipete" position, commonly used for debugging.
+   - **`debug.analyst`** prints the current position’s calibrated complexity and soft time multiplier.
    - Some other commands are supported, but are mostly for debugging. See Prelude.cpp for the full list.
 
 ### Evaluation:
@@ -36,9 +37,9 @@ More information can be found in `config.h`
 ### Prerequisites
 
 - **Make**: Uses make to build the executable.
-- **Clang++ Compiler**: Requires support for C++20 or later.
+- **Clang++ Compiler**: Requires support for C++23.
 - **CPU Architecture**: AVX2 or later recommended.
-- **Neural Network File**: Provide an NNUE and update the code to load it. If no network is given, it will download the latest Prelude network.
+- Make downloads missing **network files** from Prelude-Nets. Clang embeds the evaluation network and Analyst 1 in the executable.
 - **Git**: Clones submodules
 
 ### Compilation
@@ -78,9 +79,18 @@ Prelude supports customizable options via the `setoption` command:
 - **`SyzygyProbeDepth`**: Minimal internal search depth to probe the TBs. Default: 1
 - **`SyzygyProbeLimit`**: Max number of pieces to probe the TBs for. Default: 32*
 - **`UCI_Chess960`**: Represents moves as king takes rook. Default: false.
+- **`UseAnalyst`** enables Analyst 1 for clock management. The default is `true`.
 - **`Softnodes`**: Only check if the node count has been reached after completing a depth. Default: false
 
 *Currently the largest TB is only 7 pieces
+
+## Analyst 1
+
+With a game clock, the main search thread runs Analyst 1 once at the root. It predicts the probability that a short search evaluation will disagree with the game result. The network uses the board from the side to move’s perspective, with its king mirrored to files a–d. The two hidden layers have 2,048 and 512 Swish units. One of eight material buckets supplies the output.
+
+The multiplier interpolates linearly from 0.5× at zero complexity through 1× at 0.360996 (the mean on Prelude’s 50 benchmark positions) to 2× at 1. It scales the normal soft limit of 60% of the hard budget. The hard stop still takes precedence. Clocked searches have a 1 ms minimum budget after move overhead. At this minimum, or for fixed movetime, node-only, depth-only and infinite searches, Prelude skips the model. To compare the original clock behavior, use `setoption name UseAnalyst value false`.
+
+Make uses `./Analyst_1.bin` in the engine directory. If it is missing, Make downloads it from Prelude-Nets. Git ignores the downloaded file. Set `ANALYSTFILE` to override the build path independently of `EVALFILE`. For example, `make force ANALYSTFILE=/path/to/Analyst_1.bin` rebuilds with that file.
 
 ## Neural Network
 

@@ -1,4 +1,5 @@
 #include "search.h"
+#include "analyst.h"
 #include "tb.h"
 #include "config.h"
 #include "cursor.h"
@@ -486,17 +487,21 @@ namespace search {
 
         traced_assert(!is_main || searcher != nullptr);
 
-        i64 search_time;
-        if (sp.mtime)
-            search_time = sp.mtime;
-        else
-            search_time =
-                (board.stm == WHITE ? sp.wtime : sp.btime) / (static_cast<double>(DEFAULT_MOVES_TO_GO) / 1024) + (board.stm == WHITE ? sp.winc : sp.binc) / (static_cast<double>(INC_DIVISOR) / 1024);
+        const u64 remaining = board.stm == WHITE ? sp.wtime : sp.btime;
+        const u64 increment = board.stm == WHITE ? sp.winc : sp.binc;
+        i64 search_time     = 0;
+        i64 soft_time       = 0;
+        if (sp.mtime || remaining || increment) {
+            const i64 budget = sp.mtime ? sp.mtime : remaining / (static_cast<double>(DEFAULT_MOVES_TO_GO) / 1024) + increment / (static_cast<double>(INC_DIVISOR) / 1024);
 
-        if (search_time != 0)
-            search_time -= prelude_config.move_overhead;
-
-        i64 soft_time = search_time * 0.6;
+            // A zero deadline disables time checks, even when overhead used the entire budget.
+            search_time = std::max<i64>(1, budget - static_cast<i64>(prelude_config.move_overhead));
+            soft_time   = std::max<i64>(1, search_time * 0.6);
+            if (is_main && !sp.mtime && search_time > 1 && prelude_config.use_analyst) {
+                const float complexity = analyst::complexity(board);
+                soft_time              = std::llround(soft_time * analyst::time_multiplier(complexity));
+            }
+        }
 
         SearchLimit depth_one_sl(sp.time, 0, sp.nodes);
         SearchLimit main_sl(sp.time, search_time, sp.nodes);

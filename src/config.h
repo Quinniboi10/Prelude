@@ -21,6 +21,7 @@ struct PreludeConfig {
     i32 syzygy_probe_limit    = 32;
     usize move_overhead       = 20;
     bool nodes_are_soft_nodes = false;
+    bool use_analyst          = true;
     bool uci_enabled          = false;
 };
 

@@ -11,6 +11,7 @@
 #include <string>
 
 #include "config.h"
+#include "analyst.h"
 #include "tb.h"
 #include "datagen.h"
 #include "nnue.h"
@@ -42,8 +43,13 @@ using std::endl;
     #undef MSVC
 #endif
 
+#ifndef ANALYSTFILE
+    #define ANALYSTFILE "Analyst_1.bin"
+#endif
+
 #if !defined(_MSC_VER) || defined(__clang__)
 INCBIN(EVAL, EVALFILE);
+INCBIN(ANALYST, ANALYSTFILE);
 #endif
 
 #ifndef EVALFILE
@@ -80,6 +86,20 @@ int main(int argc, char* argv[]) {
     };
 
     load_default_net(true);
+
+#if defined(_MSC_VER) && !defined(__clang__)
+    const bool analyst_loaded = [] {
+        std::ifstream stream(ANALYSTFILE, std::ios::binary);
+        const auto bytes = std::vector<char>(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+        return analyst::load(std::as_bytes(std::span(bytes)));
+    }();
+#else
+    const bool analyst_loaded = analyst::load(std::as_bytes(std::span(gANALYSTData, gANALYSTSize)));
+#endif
+    if (!analyst_loaded) {
+        std::cerr << "Invalid or damaged Analyst 1 model: " << ANALYSTFILE << endl;
+        return 1;
+    }
 
     Board board{};
 
@@ -158,6 +178,7 @@ int main(int argc, char* argv[]) {
             cout << "option name SyzygyProbeLimit type spin default 32 min 3 max 32 " << endl;
             cout << "option name UCI_Chess960 type check default false" << endl;
             cout << "option name Softnodes type check default false" << endl;
+            cout << "option name UseAnalyst type check default true" << endl;
 #ifdef TUNE
             print_tune_uci();
 #endif
@@ -192,9 +213,14 @@ int main(int argc, char* argv[]) {
             usize max_nodes  = std::stoi(get_value_following(command, "nodes", 0));
             usize soft_nodes = std::stoi(get_value_following(command, "softnodes", 0));
 
-            usize mtime = std::stoi(get_value_following(command, "movetime", 0));
-            usize wtime = std::stoi(get_value_following(command, "wtime", 0));
-            usize btime = std::stoi(get_value_following(command, "btime", 0));
+            // Zero is our sentinel for an absent clock. An explicit zero means time is up.
+            const auto clock_ms = [&](const char* key) -> usize {
+                const auto value = get_value_following(command, key, "");
+                return value.empty() ? 0 : std::max(1, std::stoi(value));
+            };
+            const usize mtime = clock_ms("movetime");
+            const usize wtime = clock_ms("wtime");
+            const usize btime = clock_ms("btime");
 
             usize winc = std::stoi(get_value_following(command, "winc", 0));
             usize binc = std::stoi(get_value_following(command, "binc", 0));
@@ -235,6 +261,8 @@ int main(int argc, char* argv[]) {
                 singularity_config.uci_chess960 = tokens[find(tokens, "value") + 1] == "true";
             else if (tokens[2] == "Softnodes")
                 prelude_config.nodes_are_soft_nodes = tokens[find(tokens, "value") + 1] == "true";
+            else if (tokens[2] == "UseAnalyst")
+                prelude_config.use_analyst = tokens[find(tokens, "value") + 1] == "true";
 #ifdef TUNE
             else
                 set_tunable(tokens[2], std::stoi(tokens[find(tokens, "value") + 1]));
@@ -264,6 +292,10 @@ int main(int argc, char* argv[]) {
         }
         else if (command == "bench")
             search::bench();
+        else if (command == "debug.analyst") {
+            const float p = analyst::complexity(board);
+            cout << fmt::format("Analyst 1 complexity {:.9f} multiplier {:.9f}", p, analyst::time_multiplier(p)) << endl;
+        }
         else if (command == "debug.eval") {
             searcher.main_data->refresh(board);
             cout << "Raw eval: " << searcher.main_data->eval(board) << endl;

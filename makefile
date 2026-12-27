@@ -1,4 +1,5 @@
 DEFAULT_NETWORK = Falcon_I_BLK5.nnue
+DEFAULT_ANALYST = Analyst_1.bin
 
 # Detect Operating System
 ifeq ($(OS),Windows_NT)
@@ -42,6 +43,7 @@ endif
 # Default target executable name and evaluation file path
 EXE      ?= Prelude$(EXE_EXT)
 EVALFILE ?= $(DEFAULT_NETWORK)
+ANALYSTFILE ?= $(DEFAULT_ANALYST)
 
 # Source and object files
 SRCS     := $(wildcard ./src/*.cpp)
@@ -61,6 +63,9 @@ all: download
 build: $(EXE)
 
 # Build the objects
+src/Prelude.o: $(ANALYSTFILE)
+src/Prelude.o: private override CXXFLAGS += -DANALYSTFILE="\"$(ANALYSTFILE)\""
+
 %.o: %.cpp $(EVALFILE)
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(GIT_HEAD_COMMIT_ID_DEF) -DEVALFILE="\"$(EVALFILE)\"" -c $< -o $@
 
@@ -80,16 +85,12 @@ ifeq ($(OS),Windows_NT)
     CLEAN_STUFF := $(subst /,\\,$(CLEAN_STUFF))
 endif
 
-# Download if the net is not specified
-ifeq ($(EVALFILE),$(DEFAULT_NETWORK))
-download: $(DEFAULT_NETWORK)
-else
-download:
-	@echo "EVALFILE is set to '$(EVALFILE)', skipping download."
-endif
+# An OpenBench EVALFILE override still needs the independent clock model.
+download: $(EVALFILE) $(ANALYSTFILE)
 
-$(DEFAULT_NETWORK):
-	curl -L -o $@ $(NET_BASE_URL)/$@
+.DELETE_ON_ERROR:
+$(DEFAULT_NETWORK) $(DEFAULT_ANALYST):
+	curl -fL --retry 2 -o "$@" "$(NET_BASE_URL)/$@"
 
 .PHONY: debug
 debug:
