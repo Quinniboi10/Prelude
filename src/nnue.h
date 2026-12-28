@@ -13,7 +13,7 @@
 #include "../external/MantaRay/MantaRay.h"
 
 constexpr usize HL_SIZE        = 1024;
-constexpr i16 EVAL_SCALE       = 160;
+constexpr i16 EVAL_SCALE       = 400;
 constexpr usize OUTPUT_BUCKETS = 8;
 
 constexpr auto NNUE() {

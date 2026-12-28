@@ -357,7 +357,7 @@ namespace search {
             // Singular extensions
             if (ply > 0 && depth >= SE_MIN_DEPTH && tt_hit && m == tt_entry->move() && tt_entry->fractional_depth() >= depth - SE_MIN_TT_DEPTH_DIFFERENCE && tt_entry->flag() != FAIL_LOW) {
                 const i32 s_beta  = std::max(-INF_INT + 1, tt_entry->score() - depth / SE_BETA_DEPTH_SCALAR);
-                const i32 s_depth = (depth - ONE_PLY) / (2 * ONE_PLY) * ONE_PLY;  // Verify at whole-ply depth.
+                const i32 s_depth = (depth - ONE_PLY) / ONE_PLY;
 
                 ss->excluded    = m;
                 const i32 score = search<NodeType::NONPV>(board, s_depth, ply, s_beta - 1, s_beta, ss, this_thread, sl);
@@ -390,7 +390,7 @@ namespace search {
                 if (tt_hit && !is_quiet(tt_entry->move()))
                     reduction += LMR_TT_NOISY;
 
-                ss->reduction = reduction / LMR_SCALE * ONE_PLY;
+                ss->reduction = reduction * ONE_PLY / LMR_SCALE;
 
                 score = -search<NodeType::NONPV>(test_board, new_depth - ss->reduction, ply + 1, -alpha - 1, -alpha, ss + 1, this_thread, sl);
 
@@ -496,7 +496,7 @@ namespace search {
         if (search_time != 0)
             search_time -= prelude_config.move_overhead;
 
-        i64 soft_time = search_time * 0.6;
+        i64 soft_time = search_time * SOFT_TIME_FAC / 1024;
 
         SearchLimit depth_one_sl(sp.time, 0, sp.nodes);
         SearchLimit main_sl(sp.time, search_time, sp.nodes);
