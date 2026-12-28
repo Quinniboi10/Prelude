@@ -111,16 +111,16 @@ void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
 
 void ThreadInfo::update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
     const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / (8 * ONE_PLY), -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
-    pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE].update(bonus);
+    pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE].update(bonus);
 }
 
 i32 ThreadInfo::corrected_eval(const chess::Board& b) {
     const i32 static_eval = this->eval(b);
-    return std::clamp<i32>(static_eval + this->pawn_corrhist[b.stm][b.pawn_hash % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
+    return std::clamp<i32>(static_eval + this->pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
 }
 
 Board ThreadInfo::make_presearch_move(const Board& board, Move m) {
-    presearch_hash_history.insert(board.hash);
+    presearch_hash_history.insert(board.hash());
 
     return board.move(m);
 }
@@ -207,8 +207,8 @@ bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
         return true;
 
     // Threefold
-    const bool presearch_hit = presearch_hash_history.contains(b.hash);
-    const usize search_hit   = std::count(hash_history.begin(), hash_history.begin() + ply, b.hash);
+    const bool presearch_hit = presearch_hash_history.contains(b.hash());
+    const usize search_hit   = std::count(hash_history.begin(), hash_history.begin() + ply, b.hash());
     return presearch_hit || search_hit;  // Neither include the current hash
 }
 

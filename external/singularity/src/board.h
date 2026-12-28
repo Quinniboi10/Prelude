@@ -69,6 +69,9 @@ namespace chess {
 
         std::array<PieceType, 64> mailbox;
 
+        std::array<u64, 6> piece_hashes;
+        u64 full_hash;
+
         void clear_sq(Square sq, Color c, PieceType pt);
         void set_sq(Square sq, Color c, PieceType pt);
 
@@ -94,9 +97,6 @@ namespace chess {
         BitBoard checkers;
         BitBoard pinned;
         BitBoard check_mask;
-
-        u64 hash;
-        u64 pawn_hash;
 
         int halfmove_clock;
         int fullmove_clock;
@@ -130,6 +130,13 @@ namespace chess {
 
         void recompute_hash();
         u64 approximate_hash_after(Move m) const;
+
+        template<typename... PieceTypes>
+        u64 hash(PieceTypes... pts) const {
+            return (this->piece_hashes[pts] ^ ...);
+        }
+
+        u64 hash() const;
 
         u64 hash_castling() const;
 

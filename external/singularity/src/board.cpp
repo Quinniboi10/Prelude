@@ -194,11 +194,9 @@ namespace chess {
     }
 
     void Board::update_hash(Square sq, Color c, PieceType pt) {
-        this->hash ^= PIECE_ZTABLE[c][pt][sq.sq];
+        this->full_hash ^= PIECE_ZTABLE[c][pt][sq.sq];
 
-        if (pt == PAWN) {
-            this->pawn_hash ^= PIECE_ZTABLE[c][PAWN][sq.sq];
-        }
+        this->piece_hashes[pt] ^= PIECE_ZTABLE[c][pt][sq.sq];
     }
 
     u64 Board::hash_ep() const {
@@ -321,8 +319,8 @@ end_frc_check:
     }
 
     void Board::recompute_hash() {
-        this->hash = 0;
-        this->pawn_hash = 0;
+        this->full_hash = 0;
+        std::ranges::fill(this->piece_hashes, 0);
 
         for (const Color c : COLORS) {
             for (const PieceType pt : PIECE_TYPES) {
@@ -335,15 +333,15 @@ end_frc_check:
             }
         }
 
-        this->hash ^= hash_castling();
-        this->hash ^= hash_ep();
+        this->full_hash ^= hash_castling();
+        this->full_hash ^= hash_ep();
 
         if (this->stm == BLACK)
-            this->hash ^= STM_ZHASH;
+            this->full_hash ^= STM_ZHASH;
     }
 
     u64 Board::approximate_hash_after(const Move m) const {
-        u64 hash = this->hash ^ STM_ZHASH;
+        u64 hash = this->full_hash ^ STM_ZHASH;
 
         if (m.is_null())
             return hash;
@@ -372,6 +370,10 @@ end_frc_check:
             hash ^= PIECE_ZTABLE[nstm][to_pt][to.sq];
 
         return hash;
+    }
+
+    u64 Board::hash() const {
+        return this->full_hash;
     }
 
     u64 Board::hash_castling() const {
@@ -426,8 +428,8 @@ end_frc_check:
     Board Board::move(const Move m) const {
         Board b = *this;
 
-        b.hash ^= b.hash_castling();
-        b.hash ^= b.hash_ep();
+        b.full_hash ^= b.hash_castling();
+        b.full_hash ^= b.hash_ep();
 
         b.ep_square = NO_SQUARE;
 
@@ -495,9 +497,9 @@ end_frc_check:
 
         b.stm = ~this->stm;
 
-        b.hash ^= b.hash_castling();
-        b.hash ^= b.hash_ep();
-        b.hash ^= STM_ZHASH;
+        b.full_hash ^= b.hash_castling();
+        b.full_hash ^= b.hash_ep();
+        b.full_hash ^= STM_ZHASH;
 
         b.update_check_pin_attack();
 
@@ -508,12 +510,12 @@ end_frc_check:
         Board b = *this;
 
         // EP
-        b.hash ^= b.hash_ep();
+        b.full_hash ^= b.hash_ep();
         b.ep_square = NO_SQUARE;
 
         // STM
         b.stm = ~this->stm;
-        b.hash ^= STM_ZHASH;
+        b.full_hash ^= STM_ZHASH;
 
         b.update_check_pin_attack();
 
@@ -594,7 +596,7 @@ end_frc_check:
             if (line == 1)
                 os << "FEN: " << board.fen();
             else if (line == 2)
-                os << "Hash: 0x" << std::hex << std::uppercase << board.hash << std::dec;
+                os << "Hash: 0x" << std::hex << std::uppercase << board.hash() << std::dec;
             else if (line == 2)
                 os << "En passant: " << (board.ep_square.is_none() ? "-" : board.ep_square.str());
             else if (line == 3) {

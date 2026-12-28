@@ -565,15 +565,17 @@ namespace chess::movegen {
         {
             Board new_board = board;
             new_board.recompute_hash();
-            if (board.hash != new_board.hash) {
+            if (board.hash() != new_board.hash()) {
                 std::cerr << "FULL HASH CHECKS FAILED" << std::endl;
                 std::cerr << board << std::endl;
                 std::exit(1);
             }
-            if (board.pawn_hash != new_board.pawn_hash) {
-                std::cerr << "PAWN HASH CHECKS FAILED" << std::endl;
-                std::cerr << board << std::endl;
-                std::exit(1);
+            for (const PieceType pt : PIECE_TYPES) {
+                if (board.hash(pt) != new_board.hash(pt)) {
+                    std::cerr << "HASH CHECKS FAILED FOR PIECE TYPE " << pt << std::endl;
+                    std::cerr << board << std::endl;
+                    std::exit(1);
+                }
             }
         }
 #endif
@@ -583,8 +585,8 @@ namespace chess::movegen {
 
         MovegenTTEntry* tt_entry = nullptr;
         if (tt.has_value()) {
-            tt_entry = &tt->get(board.hash);
-            if (tt_entry->hash == board.hash && tt_entry->depth == depth) {
+            tt_entry = &tt->get(board.hash());
+            if (tt_entry->hash == board.hash() && tt_entry->depth == depth) {
                 return tt_entry->num_moves;
             }
         }
@@ -597,7 +599,7 @@ namespace chess::movegen {
             const Board new_board = board.move(m);
 
 #ifdef ENABLE_TESTS
-            if (m.type() == STANDARD_MOVE && board.hash_castling() == new_board.hash_castling() && new_board.hash != board.approximate_hash_after(m)) {
+            if (m.type() == STANDARD_MOVE && board.hash_castling() == new_board.hash_castling() && new_board.hash() != board.approximate_hash_after(m)) {
                 std::cerr << "HASH CHECKS FAILED FOR " << m.str() << std::endl;
                 std::cerr << board << std::endl;
                 std::exit(1);
@@ -615,7 +617,7 @@ namespace chess::movegen {
         }
 
         if (tt_entry && depth > tt_entry->depth) {
-            *tt_entry = MovegenTTEntry(board.hash, depth, nodes);
+            *tt_entry = MovegenTTEntry(board.hash(), depth, nodes);
         }
 
         return nodes;
@@ -630,8 +632,8 @@ namespace chess::movegen {
         MovegenTTEntry* tt_entry = nullptr;
         u64 hash;
         if (tt.has_value()) {
-            tt_entry = &tt->get(board.hash);
-            if (tt_entry->hash == board.hash && tt_entry->depth == depth) {
+            tt_entry = &tt->get(board.hash());
+            if (tt_entry->hash == board.hash() && tt_entry->depth == depth) {
                 return tt_entry->num_moves;
             }
         }
@@ -647,7 +649,7 @@ namespace chess::movegen {
         }
 
         if (tt_entry && depth > tt_entry->depth) {
-            *tt_entry = MovegenTTEntry(board.hash, depth, nodes);
+            *tt_entry = MovegenTTEntry(board.hash(), depth, nodes);
         }
 
         return nodes;

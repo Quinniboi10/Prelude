@@ -57,9 +57,9 @@ namespace search {
         if (ply > this_thread.seldepth)
             this_thread.seldepth = ply;
 
-        Transposition* tt_entry = this_thread.tt.get_entry(board.hash);
+        Transposition* tt_entry = this_thread.tt.get_entry(board.hash());
 
-        if (!is_pv && tt_entry->hash() == board.hash
+        if (!is_pv && tt_entry->hash() == board.hash()
             && (tt_entry->flag() == EXACT                                          // Exact score
                 || (tt_entry->flag() == BETA_CUTOFF && tt_entry->score() >= beta)  // Lower bound, fail high
                 || (tt_entry->flag() == FAIL_LOW && tt_entry->score() <= alpha)    // Upper bound, fail low
@@ -129,10 +129,10 @@ namespace search {
             }
         }
 
-        Transposition new_entry = Transposition(board.hash, 0, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, best_score, is_pv);
+        Transposition new_entry = Transposition(board.hash(), 0, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, best_score, is_pv);
 
         if (this_thread.tt.should_replace(*tt_entry, new_entry))
-            this_thread.tt.set_entry(board.hash, new_entry);
+            this_thread.tt.set_entry(board.hash(), new_entry);
 
         return best_score;
     }
@@ -146,7 +146,7 @@ namespace search {
             ss->pv.length = 0;
         if (ply > this_thread.seldepth)
             this_thread.seldepth = ply;
-        this_thread.hash_history[ply] = board.hash;
+        this_thread.hash_history[ply] = board.hash();
         if (this_thread.is_draw(board, ply) && ply > 0)
             return 0;
         if (depth <= 0)
@@ -161,8 +161,8 @@ namespace search {
                 return alpha;
         }
 
-        Transposition* tt_entry = this_thread.tt.get_entry(board.hash);
-        bool tt_hit             = ss->excluded.is_null() && tt_entry->hash() == board.hash;
+        Transposition* tt_entry = this_thread.tt.get_entry(board.hash());
+        bool tt_hit             = ss->excluded.is_null() && tt_entry->hash() == board.hash();
 
         // TT cutoffs
         if (!is_pv && tt_hit && tt_entry->fractional_depth() >= depth
@@ -204,7 +204,7 @@ namespace search {
 
                 if (flag == EXACT || flag == FAIL_LOW && score <= alpha || flag == BETA_CUTOFF && score >= beta) {
                     // Save updated TT entry and return
-                    *tt_entry = Transposition(board.hash, depth, Move::null(), flag, score, is_pv);
+                    *tt_entry = Transposition(board.hash(), depth, Move::null(), flag, score, is_pv);
                     return score;
                 }
 
@@ -221,7 +221,7 @@ namespace search {
         }
 
         // Internal iterative reductions
-        if (ss->excluded.is_null() && (tt_entry->hash() != board.hash || tt_entry->move().is_null()) && depth > IIR_MIN_DEPTH)
+        if (ss->excluded.is_null() && (tt_entry->hash() != board.hash() || tt_entry->move().is_null()) && depth > IIR_MIN_DEPTH)
             depth -= IIR_REDUCTION;
 
         ss->conthist    = nullptr;
@@ -465,10 +465,10 @@ namespace search {
                 && (tt_flag == EXACT || tt_flag == BETA_CUTOFF && best_score > ss->static_eval || tt_flag == FAIL_LOW && best_score < ss->static_eval))
                 this_thread.update_corrhist(board, depth, best_score, ss->static_eval);
 
-            Transposition new_entry = Transposition(board.hash, depth, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, tt_score, is_pv);
+            Transposition new_entry = Transposition(board.hash(), depth, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, tt_score, is_pv);
 
             if (this_thread.tt.should_replace(*tt_entry, new_entry))
-                this_thread.tt.set_entry(board.hash, new_entry);
+                this_thread.tt.set_entry(board.hash(), new_entry);
         }
 
         return best_score;
@@ -530,7 +530,7 @@ namespace search {
         this_thread.root_moves = MoveList{};
         if (prelude_config.tb_enabled && !board.can_castle(WHITE) && !board.can_castle(BLACK) && board.pieces().popcount() <= tb::pieces) {
             MoveList root_moves;
-            const TableProbe result = tb::probe_root(root_moves, board, this_thread.presearch_hash_history.contains(board.hash));  // Doesn't include current hash
+            const TableProbe result = tb::probe_root(root_moves, board, this_thread.presearch_hash_history.contains(board.hash()));  // Doesn't include current hash
 
             if (result != TableProbe::FAILED) {
                 this_thread.root_moves = root_moves;
