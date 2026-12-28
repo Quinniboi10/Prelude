@@ -3,7 +3,7 @@
 #include "types.h"
 
 // ************ TUNING ************
-// #define TUNE
+#define TUNE
 
 // *********** HISTORIES ***********
 constexpr i32 MAX_HISTORY   = 16384;
