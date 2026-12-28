@@ -162,7 +162,8 @@ namespace search {
         }
 
         Transposition* tt_entry = this_thread.tt.get_entry(board.hash());
-        bool tt_hit             = ss->excluded.is_null() && tt_entry->hash() == board.hash();
+        const bool tt_hit       = ss->excluded.is_null() && tt_entry->hash() == board.hash();
+        const bool tt_was_pv    = tt_entry->is_pv();
 
         // TT cutoffs
         if (!is_pv && tt_hit && tt_entry->fractional_depth() >= depth
@@ -389,6 +390,10 @@ namespace search {
                     reduction += LMR_NONPV;
                 if (tt_hit && !is_quiet(tt_entry->move()))
                     reduction += LMR_TT_NOISY;
+                if (tt_hit && tt_was_pv)
+                    reduction -= LMR_TT_WAS_PV;
+                if (test_board.in_check())
+                    reduction -= LMR_GIVES_CHECK;
 
                 ss->reduction = reduction * ONE_PLY / LMR_SCALE;
 

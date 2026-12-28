@@ -151,6 +151,8 @@ tunable(LMR_QUIET_DIVISOR, 2835);
 tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
 tunable(LMR_NONPV, 1046);
 tunable(LMR_TT_NOISY, 1024);
+tunable(LMR_TT_WAS_PV, 1200);
+tunable(LMR_GIVES_CHECK, 800);
 
 tunable(MIN_HIST_PRUNING_DEPTH, 5 * ONE_PLY);
 tunable(HIST_PRUNING_MARGIN, 499);
