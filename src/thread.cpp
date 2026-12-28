@@ -109,14 +109,20 @@ void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
         (*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
 }
 
-void ThreadInfo::update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
+void ThreadInfo::update_corrhists(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
     const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / (8 * ONE_PLY), -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
     pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE].update(bonus);
+    nonpawn_corrhist[b.stm][b.hash(KNIGHT, BISHOP, ROOK, QUEEN, KING) % CORRHIST_SIZE].update(bonus);
 }
 
 i32 ThreadInfo::corrected_eval(const chess::Board& b) {
     const i32 static_eval = this->eval(b);
-    return std::clamp<i32>(static_eval + this->pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
+
+    i32 correction = 0;
+    correction += this->pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT;
+    correction += this->nonpawn_corrhist[b.stm][b.hash(KNIGHT, BISHOP, ROOK, QUEEN, KING) % CORRHIST_SIZE] * NONPAWN_CORRHIST_WEIGHT;
+    
+    return std::clamp<i32>(static_eval + correction / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
 }
 
 Board ThreadInfo::make_presearch_move(const Board& board, Move m) {

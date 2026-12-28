@@ -95,6 +95,7 @@ inline i32 piece_value(chess::PieceType pt) {
 // Histories
 tunable(DEFAULT_HISTORY_VALUE, 5);
 tunable(PAWN_CORRHIST_WEIGHT, 66);
+tunable(NONPAWN_CORRHIST_WEIGHT, 50);
 
 // Aspiration windows
 tunable(MIN_ASP_WINDOW_DEPTH, 5 * ONE_PLY);
