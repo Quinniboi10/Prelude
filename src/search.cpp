@@ -463,7 +463,7 @@ namespace search {
             // Update correction histories
             if (!board.in_check() && (!board.is_capture(best_move) || best_move.is_null())
                 && (tt_flag == EXACT || tt_flag == BETA_CUTOFF && best_score > ss->static_eval || tt_flag == FAIL_LOW && best_score < ss->static_eval))
-                this_thread.update_corrhist(board, depth, best_score, ss->static_eval);
+                this_thread.update_corrhists(board, depth, best_score, ss->static_eval);
 
             Transposition new_entry = Transposition(board.hash(), depth, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, tt_score, is_pv);
 

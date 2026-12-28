@@ -69,6 +69,9 @@ namespace search {
         // Pawn correction history indexed [stm][pawn key % size]
         MultiArray<HistoryEntry<MAX_CORRHIST>, 2, CORRHIST_SIZE> pawn_corrhist;
 
+        // Major correction history indexed [stm][major key % size]
+        MultiArray<HistoryEntry<MAX_CORRHIST>, 2, CORRHIST_SIZE> major_corrhist;
+
         AccumulatorStack accumulator_stack;
 
         std::unordered_set<u64> presearch_hash_history;  // Used for moves made before search starts
@@ -124,7 +127,7 @@ namespace search {
             return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
         }
 
-        void update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval);
+        void update_corrhists(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval);
 
         i32 corrected_eval(const chess::Board& b);
 
