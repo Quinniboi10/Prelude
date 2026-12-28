@@ -153,6 +153,8 @@ tunable(LMR_NONPV, 1046);
 tunable(LMR_TT_NOISY, 1024);
 tunable(LMR_TT_WAS_PV, 1200);
 tunable(LMR_GIVES_CHECK, 800);
+tunable(LMR_NOT_IMPROVING, 900);
+tunable(LMR_OPP_WORSENING, 900);
 
 tunable(MIN_HIST_PRUNING_DEPTH, 5 * ONE_PLY);
 tunable(HIST_PRUNING_MARGIN, 499);

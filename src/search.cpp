@@ -394,6 +394,10 @@ namespace search {
                     reduction -= LMR_TT_WAS_PV;
                 if (test_board.in_check())
                     reduction -= LMR_GIVES_CHECK;
+                if (!improving)
+                    reduction += LMR_NOT_IMPROVING;
+                if (opp_worsening)
+                    reduction -= LMR_OPP_WORSENING;
 
                 ss->reduction = reduction * ONE_PLY / LMR_SCALE;
 
