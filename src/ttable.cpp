@@ -8,11 +8,12 @@
 #include <thread>
 #include <vector>
 
+#include "config.h"
 #include "tunable.h"
 
 using namespace chess;
 
-static_assert(MAX_PLY * ONE_PLY <= std::numeric_limits<u16>::max());
+static_assert(MAX_PLY * TT_DEPTH_QUANT <= std::numeric_limits<u16>::max());
 
 Transposition::Transposition() {
     hash_    = 0;

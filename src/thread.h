@@ -49,7 +49,7 @@ namespace search {
     struct SearchStack {
         PVList pv;
         i64 history_score;
-        i32 reduction;
+        float reduction;
         ConthistSegment* conthist;
         chess::Move excluded;
         i16 static_eval;
@@ -124,7 +124,7 @@ namespace search {
             return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
         }
 
-        void update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval);
+        void update_corrhist(const chess::Board& b, float depth, i32 best_score, i32 static_eval);
 
         i32 corrected_eval(const chess::Board& b);
 
