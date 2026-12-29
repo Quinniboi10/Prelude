@@ -75,10 +75,10 @@ static void print_tune_ob() {
 
 // Piece values
 static i32 PAWN_VALUE = 100;
-tunable(KNIGHT_VALUE, 316);
-tunable(BISHOP_VALUE, 328);
-tunable(ROOK_VALUE, 493);
-tunable(QUEEN_VALUE, 982);
+tunable(KNIGHT_VALUE, 308);
+tunable(BISHOP_VALUE, 314);
+tunable(ROOK_VALUE, 499);
+tunable(QUEEN_VALUE, 961);
 
 inline i32 piece_value(chess::PieceType pt) {
     switch (pt) {
@@ -99,79 +99,79 @@ inline i32 piece_value(chess::PieceType pt) {
 
 // Histories
 tunable(DEFAULT_HISTORY_VALUE, 5);
-tunable(PAWN_CORRHIST_WEIGHT, 66);
+tunable(PAWN_CORRHIST_WEIGHT, 63);
 
 // Aspiration windows
-tunable(MIN_ASP_WINDOW_DEPTH, 5 * ONE_PLY);
+tunable(MIN_ASP_WINDOW_DEPTH, 653);
 tunable(INITIAL_ASP_WINDOW, 30);
-tunable(ASP_WIDENING_FACTOR, 2591);  // Quantized by 1024
+tunable(ASP_WIDENING_FACTOR, 2361);  // Quantized by 1024
 
 // Move ordering
 tunable(MO_VICTIM_WEIGHT, 97);
-tunable(MO_CAPTURE_SEE_THRESHOLD, 56);
-tunable(MO_CAPTHIST_WEIGHT, 891);
-tunable(MO_HIST_WEIGHT, 996);
-tunable(MO_CONTHIST_1PLY_WEIGHT, 1075);
-tunable(MO_CONTHIST_2PLY_WEIGHT, 1067);
+tunable(MO_CAPTURE_SEE_THRESHOLD, 55);
+tunable(MO_CAPTHIST_WEIGHT, 865);
+tunable(MO_HIST_WEIGHT, 894);
+tunable(MO_CONTHIST_1PLY_WEIGHT, 1077);
+tunable(MO_CONTHIST_2PLY_WEIGHT, 1061);
 
 // Main search heuristics
-tunable(IIR_MIN_DEPTH, 5 * ONE_PLY);
-tunable(IIR_REDUCTION, ONE_PLY);
-tunable(OPP_BETTER_MIN_REDUCTION, 3 * ONE_PLY);
-tunable(OPP_BETTER_UNREDUCTION, ONE_PLY);
+tunable(IIR_MIN_DEPTH, 574);
+tunable(IIR_REDUCTION, 128);
+tunable(OPP_BETTER_MIN_REDUCTION, 410);
+tunable(OPP_BETTER_UNREDUCTION, 133);
 
-tunable(RFP_MAX_DEPTH, 7 * ONE_PLY);
-tunable(RFP_DEPTH_SCALAR, 66);
+tunable(RFP_MAX_DEPTH, 914);
+tunable(RFP_DEPTH_SCALAR, 64);
 
-tunable(RAZORING_DEPTH, 4 * ONE_PLY);
-tunable(RAZORING_DEPTH_SCALAR, 550);
+tunable(RAZORING_DEPTH, 478);
+tunable(RAZORING_DEPTH_SCALAR, 609);
 
-tunable(NMP_REDUCTION, 3 * ONE_PLY);
-tunable(NMP_DEPTH_DIVISOR, 3 * ONE_PLY);
-tunable(NMP_VERIFICATION_DEPTH, 14 * ONE_PLY);
-tunable(NMP_EVAL_DIVISOR, 159);
+tunable(NMP_REDUCTION, 434);
+tunable(NMP_DEPTH_DIVISOR, 361);
+tunable(NMP_VERIFICATION_DEPTH, 2026);
+tunable(NMP_EVAL_DIVISOR, 163);
 
-tunable(FUTILITY_PRUNING_DEPTH, 6 * ONE_PLY);
-tunable(FUTILITY_PRUNING_MARGIN, 100);
-tunable(FUTILITY_PRUNING_SCALAR, 78);
+tunable(FUTILITY_PRUNING_DEPTH, 765);
+tunable(FUTILITY_PRUNING_MARGIN, 106);
+tunable(FUTILITY_PRUNING_SCALAR, 84);
 
-tunable(SE_MIN_DEPTH, 8 * ONE_PLY);
-tunable(SE_MIN_TT_DEPTH_DIFFERENCE, 3 * ONE_PLY);
-tunable(SE_BETA_DEPTH_SCALAR, ONE_PLY / 2);
-tunable(SE_DOUBLE_MARGIN, 30);
-tunable(SE_EXTENSION, ONE_PLY);
-tunable(SE_DOUBLE_EXTENSION, 2 * ONE_PLY);
-tunable(NEGEXT_REDUCTION, 2 * ONE_PLY);
+tunable(SE_MIN_DEPTH, 909);
+tunable(SE_MIN_TT_DEPTH_DIFFERENCE, 385);
+tunable(SE_BETA_DEPTH_SCALAR, 70);
+tunable(SE_DOUBLE_MARGIN, 31);
+tunable(SE_EXTENSION, 130);
+tunable(SE_DOUBLE_EXTENSION, 279);
+tunable(NEGEXT_REDUCTION, 250);
 
-tunable(LMR_MIN_DEPTH, 2 * ONE_PLY);
+tunable(LMR_MIN_DEPTH, 243);
 // LMR coefficients retain their original 1024 scale.
-tunable(LMR_QUIET_CONST, 1456);
-tunable(LMR_NOISY_CONST, 202);
-tunable(LMR_QUIET_DIVISOR, 2835);
-tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
-tunable(LMR_NONPV, 1046);
-tunable(LMR_TT_NOISY, 1024);
-tunable(LMR_TT_WAS_PV, 1200);
-tunable(LMR_GIVES_CHECK, 800);
-tunable(LMR_NOT_IMPROVING, 900);
-tunable(LMR_OPP_WORSENING, 900);
+tunable(LMR_QUIET_CONST, 1563);
+tunable(LMR_NOISY_CONST, 195);
+tunable(LMR_QUIET_DIVISOR, 2957);
+tunable(LMR_NOISY_DIVISOR, 3119);  // Quantized by 1024
+tunable(LMR_NONPV, 1041);
+tunable(LMR_TT_NOISY, 985);
+tunable(LMR_TT_WAS_PV, 1152);
+tunable(LMR_GIVES_CHECK, 804);
+tunable(LMR_NOT_IMPROVING, 930);
+tunable(LMR_OPP_WORSENING, 857);
 
-tunable(MIN_HIST_PRUNING_DEPTH, 5 * ONE_PLY);
-tunable(HIST_PRUNING_MARGIN, 499);
-tunable(HIST_PRUNING_SCALAR, 2582);
+tunable(MIN_HIST_PRUNING_DEPTH, 638);
+tunable(HIST_PRUNING_MARGIN, 523);
+tunable(HIST_PRUNING_SCALAR, 2753);
 
-tunable(HIST_BONUS_A, 21);
+tunable(HIST_BONUS_A, 22);
 tunable(HIST_BONUS_B, 1);
 
-tunable(SEE_PRUNING_DEPTH_SCALAR, 77);
+tunable(SEE_PRUNING_DEPTH_SCALAR, 79);
 
 // Qsearch heuristics
-tunable(QS_FUTILITY_MARGIN, 104);
+tunable(QS_FUTILITY_MARGIN, 106);
 
 // Time management
-tunable(DEFAULT_MOVES_TO_GO, 19018);  // Quantized by 1024
-tunable(INC_DIVISOR, 2156);           // Quantized by 1024
+tunable(DEFAULT_MOVES_TO_GO, 18081);  // Quantized by 1024
+tunable(INC_DIVISOR, 1938);           // Quantized by 1024
 
-finetunable(SOFT_TIME_FAC, 0.6 * 1024, 0.5);  // Quantized by 1024
+finetunable(SOFT_TIME_FAC, 590, 0.5);  // Quantized by 1024
 
-tunable(TT_MIN_REPLACEMENT_DEPTH_DIFF, 4 * ONE_PLY);
+tunable(TT_MIN_REPLACEMENT_DEPTH_DIFF, 513);
