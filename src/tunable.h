@@ -61,11 +61,16 @@ static void print_tune_ob() {
 }
 
     #define tunable(name, value) \
-        inline IndividualOption name { \
+        inline auto name = IndividualOption( \
             #name, value, value / 2, value * 2, (2 * value - value / 2) / 20 \
-        }
+        )
+    #define finetunable(name, value, step_mult) \
+        inline auto name = IndividualOption( \
+            #name, value, value / 2, value * 2, (2 * value - value / 2) * step_mult / 20 \
+        )
 #else
     #define tunable(name, value) constexpr i32 name = value
+    #define finetunable(name, value, step_mult) constexpr i32 name = value
 #endif
 
 // Piece values
@@ -146,6 +151,10 @@ tunable(LMR_QUIET_DIVISOR, 2835);
 tunable(LMR_NOISY_DIVISOR, 3319);  // Quantized by 1024
 tunable(LMR_NONPV, 1046);
 tunable(LMR_TT_NOISY, 1024);
+tunable(LMR_TT_WAS_PV, 1200);
+tunable(LMR_GIVES_CHECK, 800);
+tunable(LMR_NOT_IMPROVING, 900);
+tunable(LMR_OPP_WORSENING, 900);
 
 tunable(MIN_HIST_PRUNING_DEPTH, 5 * ONE_PLY);
 tunable(HIST_PRUNING_MARGIN, 499);
@@ -162,5 +171,7 @@ tunable(QS_FUTILITY_MARGIN, 104);
 // Time management
 tunable(DEFAULT_MOVES_TO_GO, 19018);  // Quantized by 1024
 tunable(INC_DIVISOR, 2156);           // Quantized by 1024
+
+finetunable(SOFT_TIME_FAC, 0.6 * 1024, 0.5);  // Quantized by 1024
 
 tunable(TT_MIN_REPLACEMENT_DEPTH_DIFF, 4 * ONE_PLY);
