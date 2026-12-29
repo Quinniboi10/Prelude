@@ -45,7 +45,7 @@ namespace search {
                     }
                     const double log_product = std::log(depth) * std::log(moves_seen);
                     if (is_quiet)
-                        depth_reduction = LMR_QUIET_CONST + LMR_SCALE * log_product / LMR_QUIET_DIVISOR;
+                        depth_reduction = LMR_QUIET_CONST + LMR_SCALE * log_product / (static_cast<double>(LMR_QUIET_DIVISOR) / LMR_SCALE);
                     else
                         depth_reduction = LMR_NOISY_CONST + LMR_SCALE * log_product / (static_cast<double>(LMR_NOISY_DIVISOR) / LMR_SCALE);
                 }
