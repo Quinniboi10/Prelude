@@ -53,7 +53,7 @@ namespace search {
 
     // Quiesence search
     template<NodeType is_pv>
-    i16 qsearch(Board& board, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
+    i16 qsearch(const Board& board, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
         if (ply > this_thread.seldepth)
             this_thread.seldepth = ply;
 
@@ -139,7 +139,7 @@ namespace search {
 
     // Main search
     template<NodeType is_pv>
-    i32 search(Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
+    i32 search(const Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
         const i32 max_depth = static_cast<i32>(MAX_PLY - ply) * ONE_PLY;
         depth               = std::min(depth, max_depth);
         if constexpr (is_pv)
