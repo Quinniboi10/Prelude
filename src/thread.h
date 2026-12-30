@@ -94,7 +94,7 @@ namespace search {
         // Copy constructor
         ThreadInfo(const ThreadInfo& other);
 
-        i64 get_quiet_history(chess::Board& b, SearchStack* ss, chess::Move m) const;
+        i64 get_quiet_history(const chess::Board& b, SearchStack* ss, chess::Move m) const;
 
         void update_hist(chess::Color stm, chess::Move m, i32 bonus) {
             history[stm][m.from().sq][m.to().sq].update(bonus);
@@ -104,22 +104,22 @@ namespace search {
             return history[stm][m.from().sq][m.to().sq];
         }
 
-        void update_capthist(chess::Board& b, chess::Move m, i32 bonus) {
+        void update_capthist(const chess::Board& b, chess::Move m, i32 bonus) {
             capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq].update(bonus);
         }
 
-        i32 get_capthist(chess::Board& b, chess::Move m) const {
+        i32 get_capthist(const chess::Board& b, chess::Move m) const {
             traced_assert(b.pieces(b.stm).read_sq(m.from()));
             return capthist[b.stm][b.read_sq(m.from())][b.read_sq(m.to())][m.to().sq];
         }
 
-        ConthistSegment* get_conthist_segment(chess::Board& b, chess::Move m) {
+        ConthistSegment* get_conthist_segment(const chess::Board& b, chess::Move m) {
             return &conthist[b.stm][b.read_sq(m.from())][m.to().sq];
         }
 
-        void update_conthist(SearchStack* ss, chess::Board& b, chess::Move m, i32 bonus);
+        void update_conthist(SearchStack* ss, const chess::Board& b, chess::Move m, i32 bonus);
 
-        i32 get_conthist(ConthistSegment* c, chess::Board& b, chess::Move m) const {
+        i32 get_conthist(ConthistSegment* c, const chess::Board& b, chess::Move m) const {
             traced_assert(c != nullptr);
             return (*c)[b.stm][b.read_sq(m.from())][m.to().sq];
         }
@@ -135,7 +135,7 @@ namespace search {
         bool can_null_move(const chess::Board& board, const SearchStack* ss) const;
         std::pair<chess::Board, ThreadStackManager> make_null_move(const chess::Board& board, SearchStack* ss);
 
-        bool is_draw(chess::Board& b, usize ply);
+        bool is_draw(const chess::Board& b, usize ply);
 
         void refresh(const chess::Board& b);
         i32 eval(const chess::Board& b);

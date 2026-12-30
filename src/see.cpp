@@ -6,7 +6,7 @@
 
 using namespace chess;
 
-bool see(Board& b, Move m, int threshold) {
+bool see(const Board& b, Move m, int threshold) {
     if (m.type() != STANDARD_MOVE)
         return 0 >= threshold;
 

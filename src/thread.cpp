@@ -89,7 +89,7 @@ ThreadInfo::ThreadInfo(const ThreadInfo& other) :
     tb_hits.store(other.tb_hits.load(std::memory_order_relaxed), std::memory_order_relaxed);
 }
 
-i64 ThreadInfo::get_quiet_history(Board& b, SearchStack* ss, Move m) const {
+i64 ThreadInfo::get_quiet_history(const Board& b, SearchStack* ss, Move m) const {
     i64 res = get_hist(b.stm, m);
     if (ss != nullptr && (ss - 1)->conthist != nullptr)
         res += get_conthist((ss - 1)->conthist, b, m);
@@ -99,7 +99,7 @@ i64 ThreadInfo::get_quiet_history(Board& b, SearchStack* ss, Move m) const {
     return res;
 }
 
-void ThreadInfo::update_conthist(SearchStack* ss, Board& b, Move m, int bonus) {
+void ThreadInfo::update_conthist(SearchStack* ss, const Board& b, Move m, int bonus) {
     traced_assert(ss != nullptr);
 
     if ((ss - 1)->conthist != nullptr)
@@ -191,7 +191,7 @@ std::pair<Board, ThreadStackManager> ThreadInfo::make_null_move(const Board& boa
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
 
-bool ThreadInfo::is_draw(chess::Board& b, usize ply) {
+bool ThreadInfo::is_draw(const chess::Board& b, usize ply) {
     // 50 move rule
     if (b.halfmove_clock >= 100)
         return movegen::generate_moves(b, movegen::ALL_MOVES).size() != 0;

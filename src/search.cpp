@@ -60,7 +60,7 @@ namespace search {
         const Transposition& tt_entry = this_thread.tt.get_entry(board.hash());
 
         if (!is_pv && tt_entry.hash() == board.hash()
-            && (tt_entry.flag() == EXACT                                          // Exact score
+            && (tt_entry.flag() == EXACT                                         // Exact score
                 || (tt_entry.flag() == BETA_CUTOFF && tt_entry.score() >= beta)  // Lower bound, fail high
                 || (tt_entry.flag() == FAIL_LOW && tt_entry.score() <= alpha)    // Upper bound, fail low
             )) {
@@ -162,11 +162,11 @@ namespace search {
         }
 
         const Transposition& tt_entry = this_thread.tt.get_entry(board.hash());
-        bool tt_hit             = ss->excluded.is_null() && tt_entry.hash() == board.hash();
+        bool tt_hit                   = ss->excluded.is_null() && tt_entry.hash() == board.hash();
 
         // TT cutoffs
         if (!is_pv && tt_hit && tt_entry.fractional_depth() >= depth
-            && (tt_entry.flag() == EXACT                                          // Exact score
+            && (tt_entry.flag() == EXACT                                         // Exact score
                 || (tt_entry.flag() == BETA_CUTOFF && tt_entry.score() >= beta)  // Lower bound, fail high
                 || (tt_entry.flag() == FAIL_LOW && tt_entry.score() <= alpha)    // Upper bound, fail low
             )) {

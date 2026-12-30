@@ -14,7 +14,7 @@
 #include "../external/singularity/src/board.h"
 #include "../external/singularity/src/movegen.h"
 
-int evaluate(chess::Board& board, search::ThreadInfo& this_thread, search::SearchStack* ss, chess::Move m) {
+int evaluate(const chess::Board& board, const search::ThreadInfo& this_thread, search::SearchStack* ss, chess::Move m) {
     auto evaluate_mvvlva = [&]() {
         int victim   = piece_value(board.read_sq(m.to()));
         int attacker = piece_value(board.read_sq(m.from()));
