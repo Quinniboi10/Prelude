@@ -7,10 +7,13 @@
 #include <fstream>
 #include <random>
 
+#include "config.h"
 #include "thread.h"
+#include "search.h"
 
 #include "../external/singularity/src/movegen.h"
 #include "../external/singularity/src/utils.h"
+#include "../external/fmt/fmt/format.h"
 
 using namespace chess;
 
@@ -22,6 +25,12 @@ bool is_game_over(Board& board, search::ThreadInfo& this_thread) {
 }
 
 void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, search::ThreadInfo& this_thread) {
+    // So I don't need to worry about div by 0
+    if (num_fens == 0) {
+        std::cout << "info string What." << std::endl;
+        return;
+    }
+    
     // To avoid loading the entire book, we load the offsets to the start of the Nth FEN
     // Expect std::nullopt if we're just going from startpos
     std::vector<std::streampos> offsets;
@@ -112,13 +121,30 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
         return board;
     };
 
+    Stopwatch<std::chrono::milliseconds> time;
+
+    this_thread.type = search::ThreadType::SECONDARY;
+
+    u64 total_fens = 0;
     u64 fens = 0;
     while (fens < num_fens) {
         Board board = get_random_opening();
         if (is_game_over(board, this_thread))
             continue;
 
+        total_fens++;
+
+        // Note that TT and history is NOT clearend, but it doesn't make that much of a difference and time is money so we got to move fast!
+        const i32 score = search::iterative_deepening(board, this_thread, search::SearchParams(time, MAX_PLY, 25000 * 50, 25000, 0, 0, 0, 0, 0, 0)).eval;
+
+        if (std::abs(score) > MAX_OPENING_IMBALANCE)
+            continue;
+
         std::cout << "info string genfens " << board.fen() << std::endl;
         fens++;
     }
+
+    fmt::println("info string Retained {:.2f}% of positions after filtering", fens * 100.0 / total_fens);
+    
+    this_thread.type = search::ThreadType::MAIN;
 }
