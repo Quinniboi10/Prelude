@@ -30,11 +30,11 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
         std::cout << "info string What." << std::endl;
         return;
     }
-    
+
     // To avoid loading the entire book, we load the offsets to the start of the Nth FEN
     // Expect std::nullopt if we're just going from startpos
     std::vector<std::streampos> offsets;
-    
+
     // Load the book and count # lines, populating offsets along the way
     const auto n_openings = [&]() -> std::optional<u64> {
         if (str_lower(book_path) == "none") {
@@ -66,19 +66,19 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
                 offsets.push_back(start_pos);
             }
         }
-        
+
         std::cout << "info string Loaded " << format_num(offsets.size()) << " openings" << std::endl;
         if (offsets.empty()) {
             std::cerr << "Opening book contained 0 openings, falling back to startpos" << std::endl;
             return std::nullopt;
         }
-        
+
         return offsets.size();
     }();
 
     std::mt19937 rng_eng(seed);
     std::uniform_int_distribution<u64> opening_dist(0, n_openings.value_or(1) - 1);
-    
+
     // Re-open the book for the main reads
     std::ifstream book{book_path};
 
@@ -86,7 +86,7 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
         std::cerr << "Initial read on opening book succeeded but subsequent read failed, this error is unrecoverable" << std::endl;
         std::exit(1);
     }
-    
+
     std::uniform_int_distribution<int> bool_dist(0, 1);
     auto rand_bool = [&]() { return bool_dist(rng_eng); };
 
@@ -94,7 +94,7 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
     const auto get_random_opening = [&]() -> Board {
         const auto get_random_book_fen = [&]() -> std::string {
             if (n_openings.has_value()) {
-                const u64 idx = opening_dist(rng_eng);
+                const u64 idx            = opening_dist(rng_eng);
                 const std::streampos pos = offsets[idx];
                 book.seekg(pos);
                 std::string fen;
@@ -126,7 +126,7 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
     this_thread.type = search::ThreadType::SECONDARY;
 
     u64 total_fens = 0;
-    u64 fens = 0;
+    u64 fens       = 0;
     while (fens < num_fens) {
         Board board = get_random_opening();
         if (is_game_over(board, this_thread))
@@ -145,6 +145,6 @@ void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, sea
     }
 
     fmt::println("info string Retained {:.2f}% of positions after filtering", fens * 100.0 / total_fens);
-    
+
     this_thread.type = search::ThreadType::MAIN;
 }
