@@ -70,8 +70,8 @@ class TranspositionTable {
 
     void prefetch(u64 key);
 
-    void set_entry(u64 key, Transposition& entry);
-    Transposition* get_entry(u64 key);
+    const Transposition& get_entry(u64 key);
+    void set_entry(const Transposition& entry);
 
     void update_age();
 

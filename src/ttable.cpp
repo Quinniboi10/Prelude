@@ -87,16 +87,17 @@ u64 TranspositionTable::index(u64 key) {
 }
 
 void TranspositionTable::prefetch(u64 key) {
-    __builtin_prefetch(this->get_entry(key));
+    __builtin_prefetch(&this->get_entry(key));
 }
 
-void TranspositionTable::set_entry(u64 key, Transposition& entry) {
-    entry.set_age(age);
-    table[index(key)] = entry;
+const Transposition& TranspositionTable::get_entry(u64 key) {
+    return table[index(key)];
 }
 
-Transposition* TranspositionTable::get_entry(u64 key) {
-    return &table[index(key)];
+void TranspositionTable::set_entry(const Transposition& entry) {
+    const u64 idx = index(entry.hash());
+    table[idx] = entry;
+    table[idx].set_age(age);
 }
 
 void TranspositionTable::update_age() {

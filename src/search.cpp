@@ -57,14 +57,14 @@ namespace search {
         if (ply > this_thread.seldepth)
             this_thread.seldepth = ply;
 
-        Transposition* tt_entry = this_thread.tt.get_entry(board.hash());
+        const Transposition& tt_entry = this_thread.tt.get_entry(board.hash());
 
-        if (!is_pv && tt_entry->hash() == board.hash()
-            && (tt_entry->flag() == EXACT                                          // Exact score
-                || (tt_entry->flag() == BETA_CUTOFF && tt_entry->score() >= beta)  // Lower bound, fail high
-                || (tt_entry->flag() == FAIL_LOW && tt_entry->score() <= alpha)    // Upper bound, fail low
+        if (!is_pv && tt_entry.hash() == board.hash()
+            && (tt_entry.flag() == EXACT                                          // Exact score
+                || (tt_entry.flag() == BETA_CUTOFF && tt_entry.score() >= beta)  // Lower bound, fail high
+                || (tt_entry.flag() == FAIL_LOW && tt_entry.score() <= alpha)    // Upper bound, fail low
             )) {
-            return tt_entry->score();
+            return tt_entry.score();
         }
 
         int static_eval = this_thread.eval(board);
@@ -129,10 +129,10 @@ namespace search {
             }
         }
 
-        Transposition new_entry = Transposition(board.hash(), 0, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, best_score, is_pv);
+        Transposition new_entry = Transposition(board.hash(), 0, tt_flag == FAIL_LOW ? tt_entry.move() : best_move, tt_flag, best_score, is_pv);
 
-        if (this_thread.tt.should_replace(*tt_entry, new_entry))
-            this_thread.tt.set_entry(board.hash(), new_entry);
+        if (this_thread.tt.should_replace(tt_entry, new_entry))
+            this_thread.tt.set_entry(new_entry);
 
         return best_score;
     }
@@ -161,16 +161,16 @@ namespace search {
                 return alpha;
         }
 
-        Transposition* tt_entry = this_thread.tt.get_entry(board.hash());
-        bool tt_hit             = ss->excluded.is_null() && tt_entry->hash() == board.hash();
+        const Transposition& tt_entry = this_thread.tt.get_entry(board.hash());
+        bool tt_hit             = ss->excluded.is_null() && tt_entry.hash() == board.hash();
 
         // TT cutoffs
-        if (!is_pv && tt_hit && tt_entry->fractional_depth() >= depth
-            && (tt_entry->flag() == EXACT                                          // Exact score
-                || (tt_entry->flag() == BETA_CUTOFF && tt_entry->score() >= beta)  // Lower bound, fail high
-                || (tt_entry->flag() == FAIL_LOW && tt_entry->score() <= alpha)    // Upper bound, fail low
+        if (!is_pv && tt_hit && tt_entry.fractional_depth() >= depth
+            && (tt_entry.flag() == EXACT                                          // Exact score
+                || (tt_entry.flag() == BETA_CUTOFF && tt_entry.score() >= beta)  // Lower bound, fail high
+                || (tt_entry.flag() == FAIL_LOW && tt_entry.score() <= alpha)    // Upper bound, fail low
             )) {
-            const i32& tt_score = tt_entry->score();
+            const i32& tt_score = tt_entry.score();
             if (is_loss(tt_score))
                 return tt_score + ply;
             else if (is_win(tt_score))
@@ -204,7 +204,7 @@ namespace search {
 
                 if (flag == EXACT || flag == FAIL_LOW && score <= alpha || flag == BETA_CUTOFF && score >= beta) {
                     // Save updated TT entry and return
-                    *tt_entry = Transposition(board.hash(), depth, Move::null(), flag, score, is_pv);
+                    this_thread.tt.set_entry(Transposition(board.hash(), depth, Move::null(), flag, score, is_pv));
                     return score;
                 }
 
@@ -221,7 +221,7 @@ namespace search {
         }
 
         // Internal iterative reductions
-        if (ss->excluded.is_null() && (tt_entry->hash() != board.hash() || tt_entry->move().is_null()) && depth > IIR_MIN_DEPTH)
+        if (ss->excluded.is_null() && (tt_entry.hash() != board.hash() || tt_entry.move().is_null()) && depth > IIR_MIN_DEPTH)
             depth -= IIR_REDUCTION;
 
         ss->conthist    = nullptr;
@@ -355,8 +355,8 @@ namespace search {
 
             i32 extension = 0;
             // Singular extensions
-            if (ply > 0 && depth >= SE_MIN_DEPTH && tt_hit && m == tt_entry->move() && tt_entry->fractional_depth() >= depth - SE_MIN_TT_DEPTH_DIFFERENCE && tt_entry->flag() != FAIL_LOW) {
-                const i32 s_beta  = std::max(-INF_INT + 1, tt_entry->score() - depth / SE_BETA_DEPTH_SCALAR);
+            if (ply > 0 && depth >= SE_MIN_DEPTH && tt_hit && m == tt_entry.move() && tt_entry.fractional_depth() >= depth - SE_MIN_TT_DEPTH_DIFFERENCE && tt_entry.flag() != FAIL_LOW) {
+                const i32 s_beta  = std::max(-INF_INT + 1, tt_entry.score() - depth / SE_BETA_DEPTH_SCALAR);
                 const i32 s_depth = (depth - ONE_PLY) / (2 * ONE_PLY) * ONE_PLY;  // Verify at whole-ply depth.
 
                 ss->excluded    = m;
@@ -373,7 +373,7 @@ namespace search {
                 else if (s_beta >= beta)
                     return s_beta;
                 // Negative extentions
-                else if (tt_entry->score() >= beta)
+                else if (tt_entry.score() >= beta)
                     extension = -NEGEXT_REDUCTION;
             }
 
@@ -387,7 +387,7 @@ namespace search {
                 i32 reduction = lmr_table[is_quiet(m)][depth / ONE_PLY][moves_searched];
                 if (!is_pv)
                     reduction += LMR_NONPV;
-                if (tt_hit && !is_quiet(tt_entry->move()))
+                if (tt_hit && !is_quiet(tt_entry.move()))
                     reduction += LMR_TT_NOISY;
 
                 ss->reduction = reduction / LMR_SCALE * ONE_PLY;
@@ -465,10 +465,10 @@ namespace search {
                 && (tt_flag == EXACT || tt_flag == BETA_CUTOFF && best_score > ss->static_eval || tt_flag == FAIL_LOW && best_score < ss->static_eval))
                 this_thread.update_corrhist(board, depth, best_score, ss->static_eval);
 
-            Transposition new_entry = Transposition(board.hash(), depth, tt_flag == FAIL_LOW ? tt_entry->move() : best_move, tt_flag, tt_score, is_pv);
+            Transposition new_entry = Transposition(board.hash(), depth, tt_flag == FAIL_LOW ? tt_entry.move() : best_move, tt_flag, tt_score, is_pv);
 
-            if (this_thread.tt.should_replace(*tt_entry, new_entry))
-                this_thread.tt.set_entry(board.hash(), new_entry);
+            if (this_thread.tt.should_replace(tt_entry, new_entry))
+                this_thread.tt.set_entry(new_entry);
         }
 
         return best_score;
