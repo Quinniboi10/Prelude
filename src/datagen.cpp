@@ -17,14 +17,14 @@
 
 using namespace chess;
 
-bool is_game_over(Board& board, search::ThreadInfo& this_thread) {
+bool is_game_over(Board& board, search::ThreadData& this_thread) {
     if (this_thread.is_draw(board, 0))
         return true;
     MoveList moves = movegen::generate_moves(board, movegen::ALL_MOVES);
     return moves.size() == 0;
 }
 
-void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, search::ThreadInfo& this_thread) {
+void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, search::ThreadData& this_thread) {
     // So I don't need to worry about div by 0
     if (num_fens == 0) {
         std::cout << "info string What." << std::endl;

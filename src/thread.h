@@ -47,16 +47,16 @@ namespace search {
     using ConthistSegment = MultiArray<HistoryEntry<MAX_HISTORY>, 2, 6, 64>;
 
     struct SearchStack {
-        PVList pv;
-        i64 history_score;
-        i32 reduction;
-        ConthistSegment* conthist;
-        chess::Move excluded;
-        i16 static_eval;
-        bool from_null;
+        PVList pv{};
+        i64 history_score{};
+        i32 reduction{};
+        ConthistSegment* conthist = nullptr;
+        chess::Move excluded      = chess::Move::null();
+        i16 static_eval{};
+        bool from_null{};
     };
 
-    struct ThreadInfo {
+    struct ThreadData {
         // History is indexed [stm][from][to]
         MultiArray<HistoryEntry<MAX_HISTORY>, 2, 64, 64> history;
 
@@ -81,7 +81,7 @@ namespace search {
 
         std::atomic<u64> nodes;
         std::atomic<u64> tb_hits;
-        usize seldepth;
+        std::atomic<usize> seldepth;
         i32 min_root_score;
         i32 max_root_score;
 
@@ -89,10 +89,10 @@ namespace search {
 
         usize min_nmp_ply;
 
-        ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag);
+        ThreadData(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag);
 
         // Copy constructor
-        ThreadInfo(const ThreadInfo& other);
+        ThreadData(const ThreadData& other);
 
         i64 get_quiet_history(const chess::Board& b, SearchStack* ss, chess::Move m) const;
 
@@ -142,9 +142,9 @@ namespace search {
     };
 
     struct ThreadStackManager {
-        ThreadInfo& this_thread;
+        ThreadData& this_thread;
 
-        explicit ThreadStackManager(ThreadInfo& this_thread) :
+        explicit ThreadStackManager(ThreadData& this_thread) :
             this_thread(this_thread) {
         }
 

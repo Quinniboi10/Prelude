@@ -21,25 +21,21 @@ using namespace chess;
 using std::endl;
 using std::cout;
 
-void Searcher::start(Board& board, search::SearchParams sp) {
-    time               = sp.time;
-    main_data->nodes   = 0;
-    main_data->tb_hits = 0;
-    main_thread        = std::thread(search::iterative_deepening, board, std::ref(*main_data), sp, this);
+void Searcher::start(const Board& board, const search::SearchParams sp) {
+    this->time = sp.time;
 
-    for (auto& i : worker_data) {
-        i.nodes                  = 0;
-        i.tb_hits                = 0;
-        i.presearch_hash_history = main_data->presearch_hash_history;
-        workers.emplace_back(search::iterative_deepening, board, std::ref(i), sp, nullptr);
+    for (int i = 0; i < search_data.size(); i++) {
+        auto& t_data   = search_data[i];
+        t_data.nodes   = 0;
+        t_data.tb_hits = 0;
+        if (i > 0)
+            t_data.presearch_hash_history = this->main_data().presearch_hash_history;
+        workers.emplace_back(search::iterative_deepening, board, std::ref(t_data), sp, this);
     }
 }
 
 void Searcher::stop() {
     stop_flag.store(true, std::memory_order_relaxed);
-
-    if (main_thread.joinable())
-        main_thread.join();
 
     if (!workers.empty())
         for (std::thread& t : workers)
@@ -55,29 +51,29 @@ void Searcher::wait_until_finished() const {
     }
 }
 
-void Searcher::make_threads(int threads) {
-    threads -= 1;
-
+void Searcher::make_threads(const int threads) {
     stop();
-    worker_data.clear();
+    search_data.clear();
 
-    for (int i = 0; i < threads; i++)
-        worker_data.emplace_back(search::ThreadType::SECONDARY, tt, stop_flag);
+    search_data.emplace_back(search::ThreadType::MAIN, tt, stop_flag);
+
+    for (int i = 1; i < threads; i++)
+        search_data.emplace_back(search::ThreadType::SECONDARY, tt, stop_flag);
 }
 
 void Searcher::update_status(const chess::Board& board, usize depth, i32 score, const PVList& pv) {
-    u64 nodes = main_data->nodes;
-    for (const search::ThreadInfo& t : worker_data)
+    u64 nodes = 0;
+    for (const search::ThreadData& t : search_data)
         nodes += t.nodes;
 
-    u64 tb_hits = main_data->tb_hits;
-    for (const search::ThreadInfo& t : worker_data)
-        nodes += t.tb_hits;
+    u64 tb_hits = 0;
+    for (const search::ThreadData& t : search_data)
+        tb_hits += t.tb_hits;
 
     u64 nps = time.elapsed() > 0 ? nodes * 1000 / time.elapsed() : nodes;
 
-    usize seldepth = main_data->seldepth;
-    for (const search::ThreadInfo& t : worker_data)
+    usize seldepth = 0;
+    for (const search::ThreadData& t : search_data)
         seldepth = std::max<usize>(seldepth, t.seldepth);
 
 #ifndef NDEBUG
@@ -96,7 +92,7 @@ void Searcher::update_status(const chess::Board& board, usize depth, i32 score, 
         nodes,
         nps,
         depth,
-        this->main_data->seldepth,
+        seldepth,
         this->tt.hashfull(),
         score,
         !this->stop_flag.load(std::memory_order_relaxed),

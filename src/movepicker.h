@@ -14,7 +14,7 @@
 #include "../external/singularity/src/board.h"
 #include "../external/singularity/src/movegen.h"
 
-int evaluate(const chess::Board& board, const search::ThreadInfo& this_thread, search::SearchStack* ss, chess::Move m) {
+int evaluate(const chess::Board& board, const search::ThreadData& this_thread, search::SearchStack* ss, chess::Move m) {
     auto evaluate_mvvlva = [&]() {
         int victim   = piece_value(board.read_sq(m.to()));
         int attacker = piece_value(board.read_sq(m.from()));
@@ -39,7 +39,7 @@ struct MovePicker {
     u16 seen;
     chess::Move tt_move;
 
-    MovePicker(const chess::Board& board, const search::ThreadInfo& this_thread, const Transposition& tt_entry, search::SearchStack* ss = nullptr) {
+    MovePicker(const chess::Board& board, const search::ThreadData& this_thread, const Transposition& tt_entry, search::SearchStack* ss = nullptr) {
         moves = chess::movegen::generate_moves(board, mode);
         seen  = 0;
 

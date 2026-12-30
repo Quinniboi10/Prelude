@@ -53,9 +53,9 @@ namespace search {
 
     // Quiesence search
     template<NodeType is_pv>
-    i16 qsearch(const Board& board, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
-        if (ply > this_thread.seldepth)
-            this_thread.seldepth = ply;
+    i16 qsearch(const Board& board, usize ply, int alpha, int beta, SearchStack* ss, ThreadData& this_thread, const SearchLimit& sl) {
+        if (ply > this_thread.seldepth.load(std::memory_order_relaxed))
+            this_thread.seldepth.store(ply, std::memory_order_relaxed);
 
         const Transposition& tt_entry = this_thread.tt.get_entry(board.hash());
 
@@ -139,13 +139,13 @@ namespace search {
 
     // Main search
     template<NodeType is_pv>
-    i32 search(const Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadInfo& this_thread, SearchLimit& sl) {
+    i32 search(const Board& board, i32 depth, usize ply, int alpha, int beta, SearchStack* ss, ThreadData& this_thread, const SearchLimit& sl) {
         const i32 max_depth = static_cast<i32>(MAX_PLY - ply) * ONE_PLY;
         depth               = std::min(depth, max_depth);
         if constexpr (is_pv)
             ss->pv.length = 0;
-        if (ply > this_thread.seldepth)
-            this_thread.seldepth = ply;
+        if (ply > this_thread.seldepth.load(std::memory_order_relaxed))
+            this_thread.seldepth.store(ply, std::memory_order_relaxed);
         this_thread.hash_history[ply] = board.hash();
         if (this_thread.is_draw(board, ply) && ply > 0)
             return 0;
@@ -474,8 +474,7 @@ namespace search {
         return best_score;
     }
 
-    // This can't take a board as a reference because is_legal can change the current board state for a few dozen clock cycles
-    MoveEvaluation iterative_deepening(Board board, ThreadInfo& this_thread, SearchParams sp, Searcher* searcher) {
+    MoveEvaluation iterative_deepening(const Board& board, ThreadData& this_thread, SearchParams sp, Searcher* searcher) {
         this_thread.break_flag.store(false);
         this_thread.nodes          = 0;
         this_thread.seldepth       = 0;
@@ -484,7 +483,8 @@ namespace search {
         this_thread.refresh(board);
         const bool is_main = this_thread.type == MAIN;
 
-        traced_assert(!is_main || searcher != nullptr);
+        if (is_main)
+            traced_assert(searcher != nullptr);
 
         i64 search_time;
         if (sp.mtime)
@@ -496,27 +496,25 @@ namespace search {
         if (search_time != 0)
             search_time -= prelude_config.move_overhead;
 
-        i64 soft_time = search_time * 0.6;
+        const i64 soft_time = search_time * 0.6;
 
-        SearchLimit depth_one_sl(sp.time, 0, sp.nodes);
-        SearchLimit main_sl(sp.time, search_time, sp.nodes);
+        const SearchLimit depth_one_sl(sp.time, 0, sp.nodes);
+        const SearchLimit main_sl(sp.time, search_time, sp.nodes);
 
-        auto stack      = std::make_unique<std::array<SearchStack, MAX_PLY + 3>>();
-        SearchStack* ss = reinterpret_cast<SearchStack*>(stack->data() + 2);
-
-        std::memset(static_cast<void*>(stack.get()), 0, sizeof(SearchStack) * (MAX_PLY + 3));
+        const auto stack = std::make_unique<std::array<SearchStack, MAX_PLY + 3>>();
+        SearchStack* ss  = stack->data() + 2;
 
         const i32 depth = static_cast<i32>(std::min(sp.depth, MAX_PLY)) * ONE_PLY;
 
         i32 last_score{};
         PVList last_pv{};
 
-        auto count_nodes = [&]() {
-            u64 nodes = this_thread.nodes;
+        const auto count_nodes = [&]() -> u64 {
             if (searcher == nullptr)
-                return nodes;
-            for (ThreadInfo& w : searcher->worker_data)
-                nodes += w.nodes;
+                return this_thread.nodes;
+            u64 nodes = 0;
+            for (const ThreadData& t : searcher->search_data)
+                nodes += t.nodes;
             return nodes;
         };
 
@@ -550,7 +548,7 @@ namespace search {
         }
 
         for (i32 curr_depth = ONE_PLY; curr_depth <= depth; curr_depth += ONE_PLY) {
-            SearchLimit& sl = curr_depth == ONE_PLY ? depth_one_sl : main_sl;
+            const SearchLimit& sl = curr_depth == ONE_PLY ? depth_one_sl : main_sl;
 
             i32 score = 0;
 
@@ -699,7 +697,7 @@ namespace search {
             // Set up for iterative deepening
             std::atomic<bool> bench_break_flag(false);
             TranspositionTable tt;
-            std::unique_ptr<search::ThreadInfo> this_thread = std::make_unique<search::ThreadInfo>(search::ThreadType::SECONDARY, tt, bench_break_flag);
+            std::unique_ptr<search::ThreadData> this_thread = std::make_unique<search::ThreadData>(search::ThreadType::SECONDARY, tt, bench_break_flag);
             Stopwatch<std::chrono::milliseconds> time;
 
             tt.clear();

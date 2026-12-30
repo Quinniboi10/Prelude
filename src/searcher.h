@@ -16,10 +16,8 @@ struct Searcher {
     TranspositionTable tt;
     std::atomic<bool> stop_flag;
     Stopwatch<std::chrono::milliseconds> time;
-    std::unique_ptr<search::ThreadInfo> main_data = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, tt, stop_flag);
-    std::thread main_thread;
 
-    std::vector<search::ThreadInfo> worker_data;
+    std::vector<search::ThreadData> search_data;
     std::vector<std::thread> workers;
 
     PreludeStatus last_status;
@@ -28,9 +26,16 @@ struct Searcher {
         tt.clear();
         stop_flag.store(true);
         time.reset();
+
+        make_threads(1);
     }
 
-    void start(chess::Board& board, search::SearchParams sp);
+    search::ThreadData& main_data() {
+        traced_assert(search_data.size() > 0);
+        return search_data[0];
+    }
+
+    void start(const chess::Board& board, search::SearchParams sp);
     void stop();
     void wait_until_finished() const;
 
@@ -38,14 +43,13 @@ struct Searcher {
 
     void resize_tt(const usize size) {
         tt.reserve(size);
-        tt.clear(worker_data.size() + 1);
+        tt.clear(search_data.size());
     }
 
     void reset() {
         tt.clear();
-        const int n_threads = 1 + this->worker_data.size();
-        make_threads(1);  // Kill all workers
-        main_data = std::make_unique<search::ThreadInfo>(search::ThreadType::MAIN, tt, stop_flag);
+        const int n_threads = this->search_data.size();
+        make_threads(1);          // Kill all workers
         make_threads(n_threads);  // Restart the workers
     }
 

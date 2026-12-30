@@ -52,7 +52,7 @@ struct MantaRayAdapter {
     }
 };
 
-ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag) :
+ThreadData::ThreadData(ThreadType type, TranspositionTable& tt, std::atomic<bool>& break_flag) :
     accumulator_stack(*nnue),
     type(type),
     tt(tt),
@@ -71,7 +71,7 @@ ThreadInfo::ThreadInfo(ThreadType type, TranspositionTable& tt, std::atomic<bool
     max_root_score = MATE_SCORE;
     min_nmp_ply    = 0;
 }
-ThreadInfo::ThreadInfo(const ThreadInfo& other) :
+ThreadData::ThreadData(const ThreadData& other) :
     history(other.history),
     conthist(other.conthist),
     accumulator_stack(other.accumulator_stack),
@@ -80,16 +80,16 @@ ThreadInfo::ThreadInfo(const ThreadInfo& other) :
     type(other.type),
     tt(other.tt),
     break_flag(other.break_flag),
-    seldepth(other.seldepth),
     min_root_score(other.min_root_score),
     max_root_score(other.max_root_score),
     root_moves(other.root_moves),
     min_nmp_ply(other.min_nmp_ply) {
     nodes.store(other.nodes.load(std::memory_order_relaxed), std::memory_order_relaxed);
     tb_hits.store(other.tb_hits.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    seldepth.store(other.seldepth.load(std::memory_order_relaxed), std::memory_order_relaxed);
 }
 
-i64 ThreadInfo::get_quiet_history(const Board& b, SearchStack* ss, Move m) const {
+i64 ThreadData::get_quiet_history(const Board& b, SearchStack* ss, Move m) const {
     i64 res = get_hist(b.stm, m);
     if (ss != nullptr && (ss - 1)->conthist != nullptr)
         res += get_conthist((ss - 1)->conthist, b, m);
@@ -99,7 +99,7 @@ i64 ThreadInfo::get_quiet_history(const Board& b, SearchStack* ss, Move m) const
     return res;
 }
 
-void ThreadInfo::update_conthist(SearchStack* ss, const Board& b, Move m, int bonus) {
+void ThreadData::update_conthist(SearchStack* ss, const Board& b, Move m, int bonus) {
     traced_assert(ss != nullptr);
 
     if ((ss - 1)->conthist != nullptr)
@@ -109,23 +109,23 @@ void ThreadInfo::update_conthist(SearchStack* ss, const Board& b, Move m, int bo
         (*(ss - 2)->conthist)[b.stm][b.read_sq(m.from())][m.to().sq].update(bonus);
 }
 
-void ThreadInfo::update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
+void ThreadData::update_corrhist(const chess::Board& b, i32 depth, i32 best_score, i32 static_eval) {
     const i32 bonus = std::clamp<i32>((best_score - static_eval) * depth / (8 * ONE_PLY), -MAX_CORRHIST / 4, MAX_CORRHIST / 4);
     pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE].update(bonus);
 }
 
-i32 ThreadInfo::corrected_eval(const chess::Board& b) {
+i32 ThreadData::corrected_eval(const chess::Board& b) {
     const i32 static_eval = this->eval(b);
     return std::clamp<i32>(static_eval + this->pawn_corrhist[b.stm][b.hash(PAWN) % CORRHIST_SIZE] * PAWN_CORRHIST_WEIGHT / 512, MATED_IN_MAX_PLY, MATE_IN_MAX_PLY);
 }
 
-Board ThreadInfo::make_presearch_move(const Board& board, Move m) {
+Board ThreadData::make_presearch_move(const Board& board, Move m) {
     presearch_hash_history.insert(board.hash());
 
     return board.move(m);
 }
 
-std::pair<Board, ThreadStackManager> ThreadInfo::make_move(const Board& board, Move m, SearchStack* ss) {
+std::pair<Board, ThreadStackManager> ThreadData::make_move(const Board& board, Move m, SearchStack* ss) {
     MantaRay::PieceDelta delta;
 
     const Square from = m.from();
@@ -178,11 +178,11 @@ std::pair<Board, ThreadStackManager> ThreadInfo::make_move(const Board& board, M
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
 
-bool ThreadInfo::can_null_move(const chess::Board& board, const SearchStack* ss) const {
+bool ThreadData::can_null_move(const chess::Board& board, const SearchStack* ss) const {
     return !ss->from_null && (board.pieces(board.stm).popcount() - board.pieces(board.stm, PAWN).popcount() > 1);
 }
 
-std::pair<Board, ThreadStackManager> ThreadInfo::make_null_move(const Board& board, SearchStack* ss) {
+std::pair<Board, ThreadStackManager> ThreadData::make_null_move(const Board& board, SearchStack* ss) {
     Board new_board     = board.null_move();
     (ss + 1)->from_null = true;
 
@@ -191,7 +191,7 @@ std::pair<Board, ThreadStackManager> ThreadInfo::make_null_move(const Board& boa
     return {std::piecewise_construct, std::forward_as_tuple(std::move(new_board)), std::forward_as_tuple(*this)};
 }
 
-bool ThreadInfo::is_draw(const chess::Board& b, usize ply) {
+bool ThreadData::is_draw(const chess::Board& b, usize ply) {
     // 50 move rule
     if (b.halfmove_clock >= 100)
         return movegen::generate_moves(b, movegen::ALL_MOVES).size() != 0;
@@ -212,10 +212,10 @@ bool ThreadInfo::is_draw(const chess::Board& b, usize ply) {
     return presearch_hit || search_hit;  // Neither include the current hash
 }
 
-void ThreadInfo::refresh(const Board& b) {
+void ThreadData::refresh(const Board& b) {
     accumulator_stack.Reset(MantaRayAdapter(b));
 }
 
-i32 ThreadInfo::eval(const Board& b) {
+i32 ThreadData::eval(const Board& b) {
     return accumulator_stack.Evaluate(MantaRayAdapter(b));
 }

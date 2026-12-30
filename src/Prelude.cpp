@@ -127,7 +127,7 @@ int main(int argc, char* argv[]) {
 
             cout << "info string Generating " << num_fens << " starting positions" << endl;
 
-            datagen::gen_fens(num_fens, seed, book, *searcher.main_data);
+            datagen::gen_fens(num_fens, seed, book, searcher.main_data());
         }
         return 0;
     }
@@ -176,12 +176,12 @@ int main(int argc, char* argv[]) {
             else if (tokens[1] == "kiwipete")
                 board = Board("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
 
-            searcher.main_data->presearch_hash_history.clear();
+            searcher.main_data().presearch_hash_history.clear();
 
             const int moves_idx = find(tokens, "moves");
             if (moves_idx != -1) {
                 for (int i = moves_idx + 1; i < tokens.size(); i++)
-                    board = searcher.main_data->make_presearch_move(board, Move(board, tokens[i]));
+                    board = searcher.main_data().make_presearch_move(board, Move(board, tokens[i]));
             }
         }
         else if (tokens[0] == "go") {
@@ -261,13 +261,13 @@ int main(int argc, char* argv[]) {
         else if (tokens[0] == "bulk")
             movegen::perft(board, command, true);
         else if (tokens[0] == "move") {
-            board = searcher.main_data->make_presearch_move(board, Move(board, tokens[1]));
+            board = searcher.main_data().make_presearch_move(board, Move(board, tokens[1]));
         }
         else if (command == "bench")
             search::bench();
         else if (command == "debug.eval") {
-            searcher.main_data->refresh(board);
-            cout << "Raw eval: " << searcher.main_data->eval(board) << endl;
+            searcher.main_data().refresh(board);
+            cout << "Raw eval: " << searcher.main_data().eval(board) << endl;
         }
         else if (command == "debug.moves") {
             MoveList moves = movegen::generate_moves(board, chess::movegen::ALL_MOVES);
@@ -284,7 +284,7 @@ int main(int argc, char* argv[]) {
             cout << board.can_castle(BLACK, KINGSIDE) << ", ";
             cout << board.can_castle(BLACK, QUEENSIDE);
             cout << " }" << endl;
-            cout << "Is draw: " << (searcher.main_data->is_draw(board, 0) ? "true" : "false") << endl;
+            cout << "Is draw: " << (searcher.main_data().is_draw(board, 0) ? "true" : "false") << endl;
         }
         else if (command == "debug.keyafter")
             cout << "Expected hash: 0x" << std::hex << std::uppercase << board.approximate_hash_after(Move(board, tokens[1])) << std::dec << endl;

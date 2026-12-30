@@ -71,11 +71,11 @@ namespace search {
             search_time(search_time) {
         }
 
-        bool out_of_nodes(u64 nodes) {
+        bool out_of_nodes(u64 nodes) const {
             return nodes >= max_nodes && max_nodes > 0;
         }
 
-        bool out_of_time() {
+        bool out_of_time() const {
             if (search_time == 0)
                 return false;
             return static_cast<i64>(time.elapsed()) >= search_time;
@@ -103,7 +103,7 @@ namespace search {
         return is_decisive(score) && std::abs(score) <= TB_MATE_SCORE;
     }
 
-    MoveEvaluation iterative_deepening(chess::Board board, ThreadInfo& this_thread, SearchParams sp, Searcher* searcher = nullptr);
+    MoveEvaluation iterative_deepening(const chess::Board& board, ThreadData& this_thread, SearchParams sp, Searcher* searcher = nullptr);
 
     void bench();
 
