@@ -123,10 +123,11 @@ int main(int argc, char* argv[]) {
         else if (arg1.substr(0, 7) == "genfens") {
             u64 num_fens = std::stoull(get_value_following(arg1, "genfens", 1));
             u64 seed     = std::stoull(get_value_following(arg1, "seed", std::time(nullptr)));
+            std::string book = get_value_following(arg1, "book", "None");
 
             cout << "info string Generating " << num_fens << " starting positions" << endl;
 
-            datagen::gen_fens(num_fens, seed, *searcher.main_data);
+            datagen::gen_fens(num_fens, seed, book, *searcher.main_data);
         }
         return 0;
     }

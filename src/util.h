@@ -67,7 +67,6 @@ inline void deep_fill(std::array<T, N>& arr, const U& value) {
     }
 }
 
-
 // Fancy formats a time
 inline std::string format_time(u64 time_in_ms) {
     long long seconds = time_in_ms / 1000;

@@ -1,9 +1,16 @@
 #include "datagen.h"
-#include "thread.h"
-#include "../external/singularity/src/movegen.h"
 
+#include <algorithm>
+#include <iterator>
+#include <optional>
 #include <iostream>
+#include <fstream>
 #include <random>
+
+#include "thread.h"
+
+#include "../external/singularity/src/movegen.h"
+#include "../external/singularity/src/utils.h"
 
 using namespace chess;
 
@@ -14,16 +21,84 @@ bool is_game_over(Board& board, search::ThreadInfo& this_thread) {
     return moves.size() == 0;
 }
 
-void datagen::gen_fens(u64 num_fens, u64 seed, search::ThreadInfo& this_thread) {
-    std::mt19937 bool_eng(seed);
-    std::uniform_int_distribution<int> dist(0, 1);
-    auto rand_bool = [&]() { return dist(bool_eng); };
+void datagen::gen_fens(u64 num_fens, u64 seed, const std::string& book_path, search::ThreadInfo& this_thread) {
+    // To avoid loading the entire book, we load the offsets to the start of the Nth FEN
+    // Expect std::nullopt if we're just going from startpos
+    std::vector<std::streampos> offsets;
+    
+    // Load the book and count # lines, populating offsets along the way
+    const auto n_openings = [&]() -> std::optional<u64> {
+        if (str_lower(book_path) == "none") {
+            std::cout << "info string Generating without opening book" << std::endl;
+            return std::nullopt;
+        }
+        std::ifstream book{book_path};
+        if (!book.is_open()) {
+            std::cerr << "Failed to open book at " << book_path << std::endl;
+            return std::nullopt;
+        }
 
-    std::mt19937 move_eng(seed);
+        const u64 n_lines = std::ranges::count(std::istreambuf_iterator{book}, std::istreambuf_iterator<char>{}, '\n') + 1;
+        offsets.reserve(n_lines);
 
-    u64 fens = 0;
-    while (fens < num_fens) {
-        Board board;
+        // After iterating over lines, the stream is at the end
+        book.seekg(0);
+
+        std::cout << "info string Approximated " << format_num(n_lines) << " openings" << std::endl;
+
+        while (true) {
+            std::string tmp;
+            const std::streampos start_pos = book.tellg();
+            if (!std::getline(book, tmp)) {
+                break;
+            }
+            // Checking for '\r' in case of Windows, and allowing # for comments
+            if (tmp.find_first_not_of("# \t\r") == 0) {
+                offsets.push_back(start_pos);
+            }
+        }
+        
+        std::cout << "info string Loaded " << format_num(offsets.size()) << " openings" << std::endl;
+        if (offsets.empty()) {
+            std::cerr << "Opening book contained 0 openings, falling back to startpos" << std::endl;
+            return std::nullopt;
+        }
+        
+        return offsets.size();
+    }();
+
+    std::mt19937 rng_eng(seed);
+    std::uniform_int_distribution<u64> opening_dist(0, n_openings.value_or(1) - 1);
+    
+    // Re-open the book for the main reads
+    std::ifstream book{book_path};
+
+    if (n_openings.has_value() && !book.is_open()) {
+        std::cerr << "Initial read on opening book succeeded but subsequent read failed, this error is unrecoverable" << std::endl;
+        std::exit(1);
+    }
+    
+    std::uniform_int_distribution<int> bool_dist(0, 1);
+    auto rand_bool = [&]() { return bool_dist(rng_eng); };
+
+    // Note that this modifies this_thread
+    const auto get_random_opening = [&]() -> Board {
+        const auto get_random_book_fen = [&]() -> std::string {
+            if (n_openings.has_value()) {
+                const u64 idx = opening_dist(rng_eng);
+                const std::streampos pos = offsets[idx];
+                book.seekg(pos);
+                std::string fen;
+                std::getline(book, fen);
+                return fen;
+            }
+            else {
+                return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+            }
+        };
+
+        // Get a pos, then play some random moves
+        Board board{get_random_book_fen()};
         this_thread.presearch_hash_history.clear();
         usize random_moves = datagen::RAND_MOVES + rand_bool();
         for (usize i = 0; i < random_moves; i++) {
@@ -31,8 +106,15 @@ void datagen::gen_fens(u64 num_fens, u64 seed, search::ThreadInfo& this_thread) 
                 break;
             MoveList moves = movegen::generate_moves(board, movegen::ALL_MOVES);
             std::uniform_int_distribution<int> dist(0, moves.size() - 1);
-            board = this_thread.make_presearch_move(board, moves.begin()[dist(move_eng)]);
+            board = this_thread.make_presearch_move(board, moves.begin()[dist(rng_eng)]);
         }
+
+        return board;
+    };
+
+    u64 fens = 0;
+    while (fens < num_fens) {
+        Board board = get_random_opening();
         if (is_game_over(board, this_thread))
             continue;
 
